@@ -6,6 +6,7 @@ import { buildWhatsappUrl } from '../lib/whatsapp';
 interface FooterProps {
   settings: SiteSettings;
   isDark: boolean;
+  showAdminControls?: boolean;
   onToggleTheme: () => void;
   onNavigateSection: (sectionId: string) => void;
   onOpenAdmin: () => void;
@@ -14,6 +15,7 @@ interface FooterProps {
 export function Footer({
   settings,
   isDark,
+  showAdminControls = false,
   onToggleTheme,
   onNavigateSection,
   onOpenAdmin,
@@ -60,13 +62,15 @@ export function Footer({
             >
               Kontak
             </button>
-            <button
-              type="button"
-              onClick={onOpenAdmin}
-              className="text-rose-600 dark:text-rose-400 font-semibold hover:underline cursor-pointer"
-            >
-              Dashboard Admin
-            </button>
+            {showAdminControls && (
+              <button
+                type="button"
+                onClick={onOpenAdmin}
+                className="text-rose-600 dark:text-rose-400 font-semibold hover:underline cursor-pointer"
+              >
+                Dashboard Admin
+              </button>
+            )}
           </div>
         </div>
 

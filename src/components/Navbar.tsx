@@ -62,6 +62,7 @@ interface NavbarProps {
   agencyName: string;
   logoUrl?: string;
   activeView: 'portfolio' | 'admin';
+  showAdminControls?: boolean;
   onNavigateSection: (sectionId: string) => void;
   onOpenAdmin: () => void;
   onBackToPortfolio: () => void;
@@ -71,6 +72,7 @@ export function Navbar({
   agencyName,
   logoUrl,
   activeView,
+  showAdminControls = false,
   onNavigateSection,
   onOpenAdmin,
   onBackToPortfolio,
@@ -110,17 +112,19 @@ export function Navbar({
               {item.label}
             </button>
           ))}
-          <button
-            type="button"
-            onClick={onOpenAdmin}
-            className={`transition-colors whitespace-nowrap shrink-0 cursor-pointer py-1 border-b focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 rounded-sm ${
-              activeView === 'admin'
-                ? 'text-rose-600 dark:text-rose-400 border-rose-600 dark:border-rose-400 font-semibold'
-                : 'border-transparent hover:text-rose-600 dark:hover:text-rose-400 hover:border-rose-600 dark:hover:border-rose-400'
-            }`}
-          >
-            Dashboard Admin
-          </button>
+          {showAdminControls && (
+            <button
+              type="button"
+              onClick={onOpenAdmin}
+              className={`transition-colors whitespace-nowrap shrink-0 cursor-pointer py-1 border-b focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 rounded-sm ${
+                activeView === 'admin'
+                  ? 'text-rose-600 dark:text-rose-400 border-rose-600 dark:border-rose-400 font-semibold'
+                  : 'border-transparent hover:text-rose-600 dark:hover:text-rose-400 hover:border-rose-600 dark:hover:border-rose-400'
+              }`}
+            >
+              Dashboard Admin
+            </button>
+          )}
         </nav>
 
         {/* Zone 3: 1 Primary CTA */}

@@ -8,6 +8,7 @@ import { buildWhatsappUrl } from '../lib/whatsapp';
 interface HeroSectionProps {
   settings: SiteSettings;
   isDark: boolean;
+  showAdminControls?: boolean;
   onToggleTheme: () => void;
   onExploreProjects: () => void;
   onOpenPricing: () => void;
@@ -17,6 +18,7 @@ interface HeroSectionProps {
 export function HeroSection({
   settings,
   isDark,
+  showAdminControls = false,
   onToggleTheme,
   onExploreProjects,
   onOpenPricing,
@@ -54,14 +56,16 @@ export function HeroSection({
           </div>
 
           <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={onOpenAdmin}
-              className="md:hidden inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#C5DAF0] dark:border-[#1B426A] text-[#1E3F60] dark:text-[#B4CEE8] hover:bg-[#E6F0FA] dark:hover:bg-[#0A2038] transition-colors cursor-pointer whitespace-nowrap shrink-0"
-            >
-              <SlidersHorizontal className="w-3.5 h-3.5" />
-              <span>Admin</span>
-            </button>
+            {showAdminControls && (
+              <button
+                type="button"
+                onClick={onOpenAdmin}
+                className="md:hidden inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#C5DAF0] dark:border-[#1B426A] text-[#1E3F60] dark:text-[#B4CEE8] hover:bg-[#E6F0FA] dark:hover:bg-[#0A2038] transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              >
+                <SlidersHorizontal className="w-3.5 h-3.5" />
+                <span>Admin</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={onToggleTheme}

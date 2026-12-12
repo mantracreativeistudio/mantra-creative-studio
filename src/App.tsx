@@ -13,6 +13,19 @@ import { ContactSection } from './components/ContactSection';
 import { Footer } from './components/Footer';
 import { AdminDashboard } from './components/AdminDashboard';
 
+function hasOwnerAdminTrigger(): boolean {
+  if (typeof window === 'undefined') return false;
+  const params = new URLSearchParams(window.location.search);
+  const hash = window.location.hash.toLowerCase();
+  const path = window.location.pathname.replace(/\/+$/, '').toLowerCase();
+  return (
+    params.has('admin') ||
+    hash === '#admin' ||
+    hash.startsWith('#admin?') ||
+    path === '/admin'
+  );
+}
+
 function AgencyShell() {
   const {
     settings,
@@ -32,10 +45,31 @@ function AgencyShell() {
     return true;
   });
 
-  const [activeView, setActiveView] = useState<'portfolio' | 'admin'>('portfolio');
+  const [ownerUrlActive, setOwnerUrlActive] = useState<boolean>(() => hasOwnerAdminTrigger());
+  const [activeView, setActiveView] = useState<'portfolio' | 'admin'>(() =>
+    hasOwnerAdminTrigger() ? 'admin' : 'portfolio',
+  );
   const [adminInitialTab, setAdminInitialTab] = useState<
     'pricing' | 'projects' | 'clients' | 'testimonials' | 'settings'
   >('pricing');
+
+  const showAdminControls = isAdmin || ownerUrlActive;
+
+  useEffect(() => {
+    const syncAdminTrigger = () => {
+      const triggered = hasOwnerAdminTrigger();
+      setOwnerUrlActive(triggered);
+      if (triggered) {
+        setActiveView('admin');
+      }
+    };
+    window.addEventListener('hashchange', syncAdminTrigger);
+    window.addEventListener('popstate', syncAdminTrigger);
+    return () => {
+      window.removeEventListener('hashchange', syncAdminTrigger);
+      window.removeEventListener('popstate', syncAdminTrigger);
+    };
+  }, []);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -69,18 +103,25 @@ function AgencyShell() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const handleBackToPortfolio = () => {
+    if (!isAdmin && hasOwnerAdminTrigger()) {
+      window.history.replaceState(null, '', '/');
+      setOwnerUrlActive(false);
+    }
+    setActiveView('portfolio');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   return (
     <div className="min-h-screen bg-[#F3F8FD] dark:bg-[#051324] text-[#061B31] dark:text-[#F0F7FF] transition-colors duration-200">
       <Navbar
         agencyName={settings.agencyName}
         logoUrl={settings.logoUrl}
         activeView={activeView}
+        showAdminControls={showAdminControls}
         onNavigateSection={handleNavigateSection}
         onOpenAdmin={() => openAdmin('pricing')}
-        onBackToPortfolio={() => {
-          setActiveView('portfolio');
-          window.scrollTo({ top: 0, behavior: 'smooth' });
-        }}
+        onBackToPortfolio={handleBackToPortfolio}
       />
 
       {activeView === 'admin' ? (
@@ -88,16 +129,14 @@ function AgencyShell() {
           initialTab={adminInitialTab}
           isDark={isDark}
           onToggleTheme={toggleTheme}
-          onBackToPortfolio={() => {
-            setActiveView('portfolio');
-            window.scrollTo({ top: 0, behavior: 'smooth' });
-          }}
+          onBackToPortfolio={handleBackToPortfolio}
         />
       ) : (
         <main>
           <HeroSection
             settings={settings}
             isDark={isDark}
+            showAdminControls={showAdminControls}
             onToggleTheme={toggleTheme}
             onExploreProjects={() => handleNavigateSection('proyek')}
             onOpenPricing={() => handleNavigateSection('harga')}
@@ -131,6 +170,7 @@ function AgencyShell() {
           <Footer
             settings={settings}
             isDark={isDark}
+            showAdminControls={showAdminControls}
             onToggleTheme={toggleTheme}
             onNavigateSection={handleNavigateSection}
             onOpenAdmin={() => openAdmin('pricing')}

@@ -77,7 +77,9 @@ export function PricingSection({
 
         {plans.length === 0 ? (
           <div className="rounded-2xl border border-[#D3E3F3] dark:border-[#183B5E] bg-white dark:bg-[#0A2038] p-10 text-center text-sm text-[#4B6E91] dark:text-[#7DA4CB]">
-            Paket harga belum tersedia. Silakan tambahkan melalui Dashboard Admin.
+            {isAdmin
+              ? 'Paket harga belum tersedia. Silakan tambahkan melalui Dashboard Admin.'
+              : 'Paket harga sedang diperbarui. Hubungi kami via WhatsApp untuk penawaran terbaru.'}
           </div>
         ) : (
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-stretch">
