@@ -1,0 +1,164 @@
+import React, { useEffect, useState } from 'react';
+import { MotionConfig } from 'motion/react';
+import { Moon, Sun } from 'lucide-react';
+import { ErrorBoundary } from './components/ErrorBoundary';
+import { AgencyDataProvider, useAgencyData } from './context/AgencyDataContext';
+import { Navbar } from './components/Navbar';
+import { HeroSection } from './components/HeroSection';
+import { ProjectGallerySection } from './components/ProjectGallerySection';
+import { ClientPortfolioSection } from './components/ClientPortfolioSection';
+import { TestimonialSliderSection } from './components/TestimonialSliderSection';
+import { PricingSection } from './components/PricingSection';
+import { ContactSection } from './components/ContactSection';
+import { Footer } from './components/Footer';
+import { AdminDashboard } from './components/AdminDashboard';
+
+function AgencyShell() {
+  const {
+    settings,
+    projects,
+    clients,
+    testimonials,
+    pricingPlans,
+    isAdmin,
+    submitContactMessage,
+  } = useAgencyData();
+
+  const [isDark, setIsDark] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return true;
+    const saved = window.localStorage.getItem('mantra-theme');
+    if (saved === 'light') return false;
+    if (saved === 'dark') return true;
+    return true;
+  });
+
+  const [activeView, setActiveView] = useState<'portfolio' | 'admin'>('portfolio');
+  const [adminInitialTab, setAdminInitialTab] = useState<
+    'pricing' | 'projects' | 'clients' | 'testimonials' | 'settings'
+  >('pricing');
+
+  useEffect(() => {
+    const root = document.documentElement;
+    if (isDark) {
+      root.classList.add('dark');
+      window.localStorage.setItem('mantra-theme', 'dark');
+    } else {
+      root.classList.remove('dark');
+      window.localStorage.setItem('mantra-theme', 'light');
+    }
+  }, [isDark]);
+
+  const toggleTheme = () => setIsDark((prev) => !prev);
+
+  const handleNavigateSection = (sectionId: string) => {
+    if (activeView !== 'portfolio') {
+      setActiveView('portfolio');
+      window.setTimeout(() => {
+        document.getElementById(sectionId)?.scrollIntoView({ behavior: 'smooth' });
+      }, 60);
+    } else {
+      document.getElementById(sectionId)?.scrollIntoView({ behavior: 'smooth' });
+    }
+  };
+
+  const openAdmin = (
+    tab: 'pricing' | 'projects' | 'clients' | 'testimonials' | 'settings' = 'pricing',
+  ) => {
+    setAdminInitialTab(tab);
+    setActiveView('admin');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  return (
+    <div className="min-h-screen bg-[#F3F8FD] dark:bg-[#051324] text-[#061B31] dark:text-[#F0F7FF] transition-colors duration-200">
+      <Navbar
+        agencyName={settings.agencyName}
+        logoUrl={settings.logoUrl}
+        activeView={activeView}
+        onNavigateSection={handleNavigateSection}
+        onOpenAdmin={() => openAdmin('pricing')}
+        onBackToPortfolio={() => {
+          setActiveView('portfolio');
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }}
+      />
+
+      {activeView === 'admin' ? (
+        <AdminDashboard
+          initialTab={adminInitialTab}
+          isDark={isDark}
+          onToggleTheme={toggleTheme}
+          onBackToPortfolio={() => {
+            setActiveView('portfolio');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }}
+        />
+      ) : (
+        <main>
+          <HeroSection
+            settings={settings}
+            isDark={isDark}
+            onToggleTheme={toggleTheme}
+            onExploreProjects={() => handleNavigateSection('proyek')}
+            onOpenPricing={() => handleNavigateSection('harga')}
+            onOpenAdmin={() => openAdmin('pricing')}
+          />
+
+          <ProjectGallerySection
+            projects={projects}
+            agencyName={settings.agencyName}
+            whatsappNumber={settings.whatsappNumber}
+          />
+
+          <PricingSection
+            plans={pricingPlans}
+            agencyName={settings.agencyName}
+            whatsappNumber={settings.whatsappNumber}
+            isAdmin={isAdmin}
+            onOpenAdminPricing={() => openAdmin('pricing')}
+          />
+
+          <ClientPortfolioSection clients={clients} />
+
+          <TestimonialSliderSection testimonials={testimonials} />
+
+          <ContactSection
+            settings={settings}
+            plans={pricingPlans}
+            onSubmitMessage={submitContactMessage}
+          />
+
+          <Footer
+            settings={settings}
+            isDark={isDark}
+            onToggleTheme={toggleTheme}
+            onNavigateSection={handleNavigateSection}
+            onOpenAdmin={() => openAdmin('pricing')}
+          />
+
+          {/* Compact floating theme switch accessible at any scroll depth */}
+          <button
+            type="button"
+            onClick={toggleTheme}
+            aria-label={isDark ? 'Ganti ke mode terang' : 'Ganti ke mode gelap'}
+            className="fixed bottom-5 left-5 z-30 w-11 h-11 rounded-full border border-[#C5DAF0] dark:border-[#1B426A] bg-white/95 dark:bg-[#0A2038]/95 text-[#061B31] dark:text-[#F0F7FF] shadow-lg backdrop-blur-sm flex items-center justify-center hover:scale-105 hover:border-rose-500 dark:hover:border-rose-400 transition-all cursor-pointer"
+          >
+            {isDark ? <Sun className="w-4 h-4 text-rose-400" /> : <Moon className="w-4 h-4 text-[#0284C7]" />}
+          </button>
+        </main>
+      )}
+    </div>
+  );
+}
+
+export default function App() {
+  return (
+    <ErrorBoundary>
+      <MotionConfig reducedMotion="user">
+        <AgencyDataProvider>
+          <AgencyShell />
+        </AgencyDataProvider>
+      </MotionConfig>
+    </ErrorBoundary>
+  );
+}

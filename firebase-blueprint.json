@@ -1,0 +1,495 @@
+{
+  "entities": {
+    "SiteSettings": {
+      "title": "SiteSettings",
+      "description": "Konfigurasi utama website agency termasuk branding dan nomor WhatsApp pemesanan.",
+      "type": "object",
+      "properties": {
+        "agencyName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80,
+          "description": "Nama studio atau agency digital."
+        },
+        "tagline": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 160,
+          "description": "Tagline singkat studio."
+        },
+        "whatsappNumber": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 18,
+          "pattern": "^[0-9]{8,18}$",
+          "description": "Nomor WhatsApp bisnis format internasional tanpa tanda + (misal 6281234567890)."
+        },
+        "contactEmail": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 120,
+          "description": "Email resmi studio."
+        },
+        "officeLocation": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120,
+          "description": "Lokasi kantor atau kota operasi."
+        },
+        "heroHeadline": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 160,
+          "description": "Judul utama pada bagian hero."
+        },
+        "heroSubheadline": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 320,
+          "description": "Deskripsi singkat di bawah judul hero."
+        },
+        "logoUrl": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 500,
+          "description": "URL gambar logo studio pada header (kosongkan untuk memakai monogram bawaan)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pembaruan terakhir."
+        }
+      },
+      "required": [
+        "agencyName",
+        "tagline",
+        "whatsappNumber",
+        "contactEmail",
+        "officeLocation",
+        "heroHeadline",
+        "heroSubheadline",
+        "logoUrl",
+        "updatedAt"
+      ]
+    },
+    "Project": {
+      "title": "Project",
+      "description": "Studi kasus dan proyek portofolio digital agency.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "client": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "category": {
+          "type": "string",
+          "enum": ["Web Platform", "Mobile App", "Brand System", "SaaS & Product"],
+          "maxLength": 40
+        },
+        "year": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 10
+        },
+        "impactMetric": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 450
+        },
+        "challenge": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 700
+        },
+        "solution": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 700
+        },
+        "deliverables": {
+          "type": "array",
+          "description": "Daftar hasil pekerjaan maksimal 8 item."
+        },
+        "imageUrl": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 500
+        },
+        "liveUrl": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 300
+        },
+        "featured": {
+          "type": "boolean"
+        },
+        "orderIndex": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "title",
+        "client",
+        "category",
+        "year",
+        "impactMetric",
+        "summary",
+        "challenge",
+        "solution",
+        "deliverables",
+        "imageUrl",
+        "liveUrl",
+        "featured",
+        "orderIndex",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Client": {
+      "title": "Client",
+      "description": "Portofolio klien yang pernah bekerja sama dengan agency.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "industry": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "projectScope": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "resultHighlight": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "logoStyle": {
+          "type": "string",
+          "enum": ["geometric", "monogram", "typographic", "grid"],
+          "maxLength": 30
+        },
+        "websiteUrl": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 300
+        },
+        "orderIndex": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "name",
+        "industry",
+        "projectScope",
+        "resultHighlight",
+        "logoStyle",
+        "websiteUrl",
+        "orderIndex",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Testimonial": {
+      "title": "Testimonial",
+      "description": "Testimoni klien yang tampil pada slider otomatis.",
+      "type": "object",
+      "properties": {
+        "authorName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "role": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "company": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "quote": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 500
+        },
+        "outcomeMetric": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "rating": {
+          "type": "number"
+        },
+        "orderIndex": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "authorName",
+        "role",
+        "company",
+        "quote",
+        "outcomeMetric",
+        "rating",
+        "orderIndex",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PricingPlan": {
+      "title": "PricingPlan",
+      "description": "Paket layanan dan harga yang dapat diubah secara real-time oleh admin dan dipesan via WhatsApp.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "subtitle": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 160
+        },
+        "priceDisplay": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 50
+        },
+        "billingUnit": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "deliveryEstimate": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "features": {
+          "type": "array",
+          "description": "Daftar fitur paket maksimal 12 item."
+        },
+        "isRecommended": {
+          "type": "boolean"
+        },
+        "whatsappTemplate": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 400
+        },
+        "orderIndex": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "name",
+        "subtitle",
+        "priceDisplay",
+        "billingUnit",
+        "deliveryEstimate",
+        "features",
+        "isRecommended",
+        "whatsappTemplate",
+        "orderIndex",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ContactMessage": {
+      "title": "ContactMessage",
+      "description": "Pesan konsultasi dari calon klien melalui formulir kontak.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "email": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 120
+        },
+        "whatsapp": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 24
+        },
+        "company": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 100
+        },
+        "serviceInterest": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "budgetRange": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "message": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 1200
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Baru", "Dihubungi", "Selesai"],
+          "maxLength": 20
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "name",
+        "email",
+        "whatsapp",
+        "company",
+        "serviceInterest",
+        "budgetRange",
+        "message",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Daftar pengguna terverifikasi yang memiliki akses dashboard admin.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 120
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin"],
+          "maxLength": 20
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "email",
+        "displayName",
+        "role",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/siteSettings/{settingId}": {
+      "schema": {
+        "$ref": "#/entities/SiteSettings"
+      },
+      "description": "Pengaturan global website dan nomor WhatsApp agency."
+    },
+    "/projects/{projectId}": {
+      "schema": {
+        "$ref": "#/entities/Project"
+      },
+      "description": "Galeri proyek dan studi kasus interaktif."
+    },
+    "/clients/{clientId}": {
+      "schema": {
+        "$ref": "#/entities/Client"
+      },
+      "description": "Portofolio klien dan hasil kolaborasi."
+    },
+    "/testimonials/{testimonialId}": {
+      "schema": {
+        "$ref": "#/entities/Testimonial"
+      },
+      "description": "Testimoni klien untuk carousel otomatis."
+    },
+    "/pricingPlans/{planId}": {
+      "schema": {
+        "$ref": "#/entities/PricingPlan"
+      },
+      "description": "Daftar harga dan paket layanan yang dapat diedit real-time."
+    },
+    "/contactMessages/{messageId}": {
+      "schema": {
+        "$ref": "#/entities/ContactMessage"
+      },
+      "description": "Pesan masuk dari formulir kontak (PII terisolasi, hanya admin yang bisa membaca)."
+    },
+    "/admins/{userId}": {
+      "schema": {
+        "$ref": "#/entities/AdminUser"
+      },
+      "description": "Daftar UID administrator terotorisasi."
+    }
+  }
+}

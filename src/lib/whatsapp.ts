@@ -1,0 +1,70 @@
+import { PricingPlan, ProjectItem } from '../types';
+import { normalizeWhatsappDigits } from './validation';
+
+export function buildWhatsappUrl(phone: string, message: string): string {
+  const digits = normalizeWhatsappDigits(phone) || '6281234567890';
+  return `https://wa.me/${digits}?text=${encodeURIComponent(message)}`;
+}
+
+export interface PlanOrderDetails {
+  customerName?: string;
+  businessName?: string;
+  notes?: string;
+}
+
+export function formatPricingOrderMessage(
+  plan: PricingPlan,
+  agencyName: string,
+  details?: PlanOrderDetails,
+): string {
+  const featuresList = plan.features.map((f) => `- ${f}`).join('\n');
+  const customerLine = details?.customerName?.trim()
+    ? `Nama: ${details.customerName.trim()}`
+    : '';
+  const businessLine = details?.businessName?.trim()
+    ? `Perusahaan / Brand: ${details.businessName.trim()}`
+    : '';
+  const notesLine = details?.notes?.trim()
+    ? `\nCatatan Tambahan:\n${details.notes.trim()}`
+    : '';
+  const templateIntro = plan.whatsappTemplate?.trim()
+    ? `${plan.whatsappTemplate.trim()}\n\n`
+    : `Halo tim ${agencyName}, saya ingin memesan paket layanan berikut:\n\n`;
+
+  const clientBlock = [customerLine, businessLine].filter(Boolean).join('\n');
+
+  return `${templateIntro}*Detail Paket Pilihan*
+Paket: ${plan.name}
+Harga: ${plan.priceDisplay} ${plan.billingUnit}
+Estimasi Pengerjaan: ${plan.deliveryEstimate}
+
+*Cakupan Layanan:*
+${featuresList}${clientBlock ? `\n\n*Data Pemesan:*\n${clientBlock}` : ''}${notesLine}
+
+Mohon info jadwal diskusi awal dan langkah selanjutnya. Terima kasih!`;
+}
+
+export function formatProjectInquiryMessage(
+  project: ProjectItem,
+  agencyName: string,
+): string {
+  return `Halo tim ${agencyName}, saya melihat studi kasus *${project.title}* (${project.category}) di portfolio Anda dan tertarik membuat proyek serupa. Boleh kita jadwalkan konsultasi?`;
+}
+
+export function formatContactLeadMessage(params: {
+  agencyName: string;
+  name: string;
+  company?: string;
+  serviceInterest: string;
+  budgetRange: string;
+  message: string;
+}): string {
+  return `Halo tim ${params.agencyName}, saya baru saja mengirimkan brief melalui website.
+
+Nama: ${params.name}${params.company ? `\nPerusahaan: ${params.company}` : ''}
+Layanan: ${params.serviceInterest}
+Estimasi Anggaran: ${params.budgetRange}
+
+Ringkasan Kebutuhan:
+${params.message}`;
+}

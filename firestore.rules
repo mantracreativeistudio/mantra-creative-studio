@@ -1,0 +1,304 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // =========================================================
+    // Global Hardened Helpers
+    // =========================================================
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isEmailVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isEmailVerified() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isEmailVerified() && (
+        request.auth.token.email == 'mantracreativeindonesia@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isStringBounded(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    // =========================================================
+    // Entity Validation Blueprints
+    // =========================================================
+    function isValidSiteSettings(data) {
+      return data.keys().hasAll([
+        'agencyName', 'tagline', 'whatsappNumber', 'contactEmail',
+        'officeLocation', 'heroHeadline', 'heroSubheadline', 'logoUrl', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'agencyName', 'tagline', 'whatsappNumber', 'contactEmail',
+        'officeLocation', 'heroHeadline', 'heroSubheadline', 'logoUrl', 'updatedAt'
+      ]) &&
+      isStringBounded(data.agencyName, 2, 80) &&
+      isStringBounded(data.tagline, 4, 160) &&
+      isStringBounded(data.whatsappNumber, 8, 18) &&
+      data.whatsappNumber.matches('^[0-9]{8,18}$') &&
+      isStringBounded(data.contactEmail, 5, 120) &&
+      isStringBounded(data.officeLocation, 2, 120) &&
+      isStringBounded(data.heroHeadline, 5, 160) &&
+      isStringBounded(data.heroSubheadline, 10, 320) &&
+      isStringBounded(data.logoUrl, 0, 500) &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidProject(data) {
+      return data.keys().hasAll([
+        'title', 'client', 'category', 'year', 'impactMetric',
+        'summary', 'challenge', 'solution', 'deliverables',
+        'imageUrl', 'liveUrl', 'featured', 'orderIndex', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'title', 'client', 'category', 'year', 'impactMetric',
+        'summary', 'challenge', 'solution', 'deliverables',
+        'imageUrl', 'liveUrl', 'featured', 'orderIndex', 'createdAt', 'updatedAt'
+      ]) &&
+      isStringBounded(data.title, 2, 100) &&
+      isStringBounded(data.client, 2, 80) &&
+      isStringBounded(data.category, 2, 40) &&
+      data.category in ['Web Platform', 'Mobile App', 'Brand System', 'SaaS & Product'] &&
+      isStringBounded(data.year, 4, 10) &&
+      isStringBounded(data.impactMetric, 2, 100) &&
+      isStringBounded(data.summary, 10, 450) &&
+      isStringBounded(data.challenge, 10, 700) &&
+      isStringBounded(data.solution, 10, 700) &&
+      data.deliverables is list &&
+      data.deliverables.size() >= 1 &&
+      data.deliverables.size() <= 8 &&
+      isStringBounded(data.deliverables[0], 1, 50) &&
+      isStringBounded(data.imageUrl, 0, 500) &&
+      isStringBounded(data.liveUrl, 0, 300) &&
+      data.featured is bool &&
+      data.orderIndex is number &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidClient(data) {
+      return data.keys().hasAll([
+        'name', 'industry', 'projectScope', 'resultHighlight',
+        'logoStyle', 'websiteUrl', 'orderIndex', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'name', 'industry', 'projectScope', 'resultHighlight',
+        'logoStyle', 'websiteUrl', 'orderIndex', 'createdAt', 'updatedAt'
+      ]) &&
+      isStringBounded(data.name, 2, 80) &&
+      isStringBounded(data.industry, 2, 80) &&
+      isStringBounded(data.projectScope, 2, 120) &&
+      isStringBounded(data.resultHighlight, 2, 120) &&
+      isStringBounded(data.logoStyle, 2, 30) &&
+      data.logoStyle in ['geometric', 'monogram', 'typographic', 'grid'] &&
+      isStringBounded(data.websiteUrl, 0, 300) &&
+      data.orderIndex is number &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidTestimonial(data) {
+      return data.keys().hasAll([
+        'authorName', 'role', 'company', 'quote', 'outcomeMetric',
+        'rating', 'orderIndex', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'authorName', 'role', 'company', 'quote', 'outcomeMetric',
+        'rating', 'orderIndex', 'createdAt', 'updatedAt'
+      ]) &&
+      isStringBounded(data.authorName, 2, 80) &&
+      isStringBounded(data.role, 2, 80) &&
+      isStringBounded(data.company, 2, 80) &&
+      isStringBounded(data.quote, 10, 500) &&
+      isStringBounded(data.outcomeMetric, 2, 100) &&
+      data.rating is number &&
+      data.rating >= 1 &&
+      data.rating <= 5 &&
+      data.orderIndex is number &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidPricingPlan(data) {
+      return data.keys().hasAll([
+        'name', 'subtitle', 'priceDisplay', 'billingUnit', 'deliveryEstimate',
+        'features', 'isRecommended', 'whatsappTemplate', 'orderIndex', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'name', 'subtitle', 'priceDisplay', 'billingUnit', 'deliveryEstimate',
+        'features', 'isRecommended', 'whatsappTemplate', 'orderIndex', 'createdAt', 'updatedAt'
+      ]) &&
+      isStringBounded(data.name, 2, 80) &&
+      isStringBounded(data.subtitle, 4, 160) &&
+      isStringBounded(data.priceDisplay, 2, 50) &&
+      isStringBounded(data.billingUnit, 1, 40) &&
+      isStringBounded(data.deliveryEstimate, 2, 60) &&
+      data.features is list &&
+      data.features.size() >= 1 &&
+      data.features.size() <= 12 &&
+      isStringBounded(data.features[0], 1, 100) &&
+      data.isRecommended is bool &&
+      isStringBounded(data.whatsappTemplate, 0, 400) &&
+      data.orderIndex is number &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidContactMessage(data) {
+      return data.keys().hasAll([
+        'name', 'email', 'whatsapp', 'company', 'serviceInterest',
+        'budgetRange', 'message', 'status', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'name', 'email', 'whatsapp', 'company', 'serviceInterest',
+        'budgetRange', 'message', 'status', 'createdAt', 'updatedAt'
+      ]) &&
+      isStringBounded(data.name, 2, 100) &&
+      isStringBounded(data.email, 5, 120) &&
+      isStringBounded(data.whatsapp, 8, 24) &&
+      isStringBounded(data.company, 0, 100) &&
+      isStringBounded(data.serviceInterest, 2, 80) &&
+      isStringBounded(data.budgetRange, 2, 60) &&
+      isStringBounded(data.message, 5, 1200) &&
+      isStringBounded(data.status, 2, 20) &&
+      data.status in ['Baru', 'Dihubungi', 'Selesai'] &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidAdminUser(data) {
+      return data.keys().hasAll(['email', 'displayName', 'role', 'createdAt']) &&
+      data.keys().hasOnly(['email', 'displayName', 'role', 'createdAt']) &&
+      isStringBounded(data.email, 5, 120) &&
+      isStringBounded(data.displayName, 2, 80) &&
+      isStringBounded(data.role, 2, 20) &&
+      data.role == 'admin' &&
+      data.createdAt is timestamp;
+    }
+
+    // =========================================================
+    // Collection Match Blocks
+    // =========================================================
+    match /siteSettings/{settingId} {
+      allow get: if isValidId(settingId);
+      allow list: if true;
+      allow create: if isValidId(settingId) && isValidSiteSettings(incoming()) && isAdmin() && incoming().updatedAt == request.time;
+      allow update: if isValidId(settingId) && isValidSiteSettings(incoming()) && isAdmin() &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'agencyName', 'tagline', 'whatsappNumber', 'contactEmail',
+          'officeLocation', 'heroHeadline', 'heroSubheadline', 'logoUrl', 'updatedAt'
+        ]);
+      allow delete: if isValidId(settingId) && isAdmin();
+    }
+
+    match /projects/{projectId} {
+      allow get: if isValidId(projectId);
+      allow list: if true;
+      allow create: if isValidId(projectId) && isValidProject(incoming()) && isAdmin() &&
+        incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidId(projectId) && isValidProject(incoming()) && isAdmin() &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'client', 'category', 'year', 'impactMetric',
+          'summary', 'challenge', 'solution', 'deliverables',
+          'imageUrl', 'liveUrl', 'featured', 'orderIndex', 'updatedAt'
+        ]);
+      allow delete: if isValidId(projectId) && isAdmin();
+    }
+
+    match /clients/{clientId} {
+      allow get: if isValidId(clientId);
+      allow list: if true;
+      allow create: if isValidId(clientId) && isValidClient(incoming()) && isAdmin() &&
+        incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidId(clientId) && isValidClient(incoming()) && isAdmin() &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'industry', 'projectScope', 'resultHighlight',
+          'logoStyle', 'websiteUrl', 'orderIndex', 'updatedAt'
+        ]);
+      allow delete: if isValidId(clientId) && isAdmin();
+    }
+
+    match /testimonials/{testimonialId} {
+      allow get: if isValidId(testimonialId);
+      allow list: if true;
+      allow create: if isValidId(testimonialId) && isValidTestimonial(incoming()) && isAdmin() &&
+        incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidId(testimonialId) && isValidTestimonial(incoming()) && isAdmin() &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'authorName', 'role', 'company', 'quote', 'outcomeMetric',
+          'rating', 'orderIndex', 'updatedAt'
+        ]);
+      allow delete: if isValidId(testimonialId) && isAdmin();
+    }
+
+    match /pricingPlans/{planId} {
+      allow get: if isValidId(planId);
+      allow list: if true;
+      allow create: if isValidId(planId) && isValidPricingPlan(incoming()) && isAdmin() &&
+        incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidId(planId) && isValidPricingPlan(incoming()) && isAdmin() &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'subtitle', 'priceDisplay', 'billingUnit', 'deliveryEstimate',
+          'features', 'isRecommended', 'whatsappTemplate', 'orderIndex', 'updatedAt'
+        ]);
+      allow delete: if isValidId(planId) && isAdmin();
+    }
+
+    match /contactMessages/{messageId} {
+      allow get: if isValidId(messageId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(messageId) && isValidContactMessage(incoming()) &&
+        incoming().status == 'Baru' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(messageId) && isValidContactMessage(incoming()) && isAdmin() &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+      allow delete: if isValidId(messageId) && isAdmin();
+    }
+
+    match /admins/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId) && isValidAdminUser(incoming()) && isAdmin() &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(userId) && isAdmin() && userId != request.auth.uid;
+    }
+  }
+}
