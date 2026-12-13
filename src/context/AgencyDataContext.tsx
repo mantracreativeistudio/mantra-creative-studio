@@ -26,6 +26,7 @@ import {
   DEFAULT_CLIENTS,
   DEFAULT_PRICING_PLANS,
   DEFAULT_PROJECTS,
+  DEFAULT_SERVICES,
   DEFAULT_SITE_SETTINGS,
   DEFAULT_TESTIMONIALS,
 } from '../data/defaultData';
@@ -35,6 +36,7 @@ import {
   ContactStatus,
   PricingPlan,
   ProjectItem,
+  ServiceItem,
   SiteSettings,
   TestimonialItem,
 } from '../types';
@@ -43,11 +45,13 @@ import { clampString, LIMITS, normalizeWhatsappDigits } from '../lib/validation'
 interface AgencyDataContextValue {
   settings: SiteSettings;
   projects: ProjectItem[];
+  services: ServiceItem[];
   clients: ClientItem[];
   testimonials: TestimonialItem[];
   pricingPlans: PricingPlan[];
   contactMessages: ContactMessage[];
   storedProjectIds: Set<string>;
+  storedServiceIds: Set<string>;
   storedClientIds: Set<string>;
   storedTestimonialIds: Set<string>;
   storedPlanIds: Set<string>;
@@ -62,6 +66,8 @@ interface AgencyDataContextValue {
   saveSiteSettings: (data: Omit<SiteSettings, 'id' | 'updatedAt'>) => Promise<void>;
   saveProject: (data: Omit<ProjectItem, 'createdAt' | 'updatedAt'>, isNew: boolean) => Promise<void>;
   deleteProject: (id: string) => Promise<void>;
+  saveService: (data: Omit<ServiceItem, 'createdAt' | 'updatedAt'>, isNew: boolean) => Promise<void>;
+  deleteService: (id: string) => Promise<void>;
   saveClient: (data: Omit<ClientItem, 'createdAt' | 'updatedAt'>, isNew: boolean) => Promise<void>;
   deleteClient: (id: string) => Promise<void>;
   saveTestimonial: (
@@ -80,6 +86,7 @@ interface AgencyDataContextValue {
   updateContactStatus: (id: string, status: ContactStatus) => Promise<void>;
   deleteContactMessage: (id: string) => Promise<void>;
   seedAllDefaults: () => Promise<void>;
+  restoreDefaultServices: () => Promise<void>;
 }
 
 const AgencyDataContext = createContext<AgencyDataContextValue | null>(null);
@@ -97,6 +104,9 @@ export function AgencyDataProvider({ children }: { children: React.ReactNode }) 
 
   const [projects, setProjects] = useState<ProjectItem[]>(DEFAULT_PROJECTS);
   const [storedProjectIds, setStoredProjectIds] = useState<Set<string>>(new Set());
+
+  const [services, setServices] = useState<ServiceItem[]>(DEFAULT_SERVICES);
+  const [storedServiceIds, setStoredServiceIds] = useState<Set<string>>(new Set());
 
   const [clients, setClients] = useState<ClientItem[]>(DEFAULT_CLIENTS);
   const [storedClientIds, setStoredClientIds] = useState<Set<string>>(new Set());
@@ -167,7 +177,10 @@ export function AgencyDataProvider({ children }: { children: React.ReactNode }) 
           const d = snap.data();
           setSettings({
             id: snap.id,
-            agencyName: String(d.agencyName || DEFAULT_SITE_SETTINGS.agencyName),
+            agencyName:
+              String(d.agencyName || DEFAULT_SITE_SETTINGS.agencyName) === 'Mantra Creative Studio'
+                ? 'Mantra Creative Digital'
+                : String(d.agencyName || DEFAULT_SITE_SETTINGS.agencyName),
             tagline: String(d.tagline || DEFAULT_SITE_SETTINGS.tagline),
             whatsappNumber: String(d.whatsappNumber || DEFAULT_SITE_SETTINGS.whatsappNumber),
             contactEmail: String(d.contactEmail || DEFAULT_SITE_SETTINGS.contactEmail),
@@ -319,12 +332,47 @@ export function AgencyDataProvider({ children }: { children: React.ReactNode }) 
       (err) => captureError(err, OperationType.LIST, 'pricingPlans'),
     );
 
+    const unsubServices = onSnapshot(
+      query(collection(db, 'services'), orderBy('orderIndex', 'asc'), limit(30)),
+      (snap) => {
+        if (!snap.empty) {
+          const ids = new Set<string>();
+          const items: ServiceItem[] = snap.docs.map((docSnap) => {
+            ids.add(docSnap.id);
+            const d = docSnap.data();
+            return {
+              id: docSnap.id,
+              title: String(d.title || ''),
+              category: String(d.category || 'Layanan'),
+              summary: String(d.summary || ''),
+              priceEstimate: String(d.priceEstimate || ''),
+              turnaround: String(d.turnaround || ''),
+              subServices: Array.isArray(d.subServices) ? d.subServices.map(String) : [],
+              iconKey: d.iconKey || 'layers',
+              imageUrl: String(d.imageUrl || ''),
+              featured: Boolean(d.featured),
+              orderIndex: Number(d.orderIndex ?? 1),
+              createdAt: d.createdAt,
+              updatedAt: d.updatedAt,
+            };
+          });
+          setServices(items);
+          setStoredServiceIds(ids);
+        } else {
+          setServices(DEFAULT_SERVICES);
+          setStoredServiceIds(new Set());
+        }
+      },
+      (err) => captureError(err, OperationType.LIST, 'services'),
+    );
+
     return () => {
       unsubSettings();
       unsubProjects();
       unsubClients();
       unsubTestimonials();
       unsubPricing();
+      unsubServices();
     };
   }, []);
 
@@ -429,7 +477,28 @@ export function AgencyDataProvider({ children }: { children: React.ReactNode }) 
     };
 
     try {
-      if (isNew) {
+      if (storedProjectIds.size === 0) {
+        const batch = writeBatch(db);
+        const targetRef =
+          isNew || !data.id.trim()
+            ? doc(collection(db, 'projects'))
+            : doc(db, 'projects', data.id);
+        batch.set(targetRef, {
+          ...basePayload,
+          createdAt: serverTimestamp(),
+        });
+        for (const item of DEFAULT_PROJECTS) {
+          if (isNew || item.id !== data.id) {
+            const { id, ...rest } = item;
+            batch.set(doc(db, 'projects', id), {
+              ...rest,
+              createdAt: serverTimestamp(),
+              updatedAt: serverTimestamp(),
+            });
+          }
+        }
+        await batch.commit();
+      } else if (isNew) {
         await addDoc(collection(db, 'projects'), {
           ...basePayload,
           createdAt: serverTimestamp(),
@@ -460,6 +529,83 @@ export function AgencyDataProvider({ children }: { children: React.ReactNode }) 
     }
   };
 
+  const saveService = async (
+    data: Omit<ServiceItem, 'createdAt' | 'updatedAt'>,
+    isNew: boolean,
+  ) => {
+    const cleanSubServices = data.subServices
+      .map((item) => clampString(item, LIMITS.service.subServiceItemMax))
+      .filter(Boolean)
+      .slice(0, LIMITS.service.subServicesMax);
+    const subServices = cleanSubServices.length > 0 ? cleanSubServices : ['Konsultasi & Eksekusi'];
+
+    const basePayload = {
+      title: clampString(data.title, LIMITS.service.title.max),
+      category: clampString(data.category, LIMITS.service.category.max),
+      summary: clampString(data.summary, LIMITS.service.summary.max),
+      priceEstimate: clampString(data.priceEstimate, LIMITS.service.priceEstimate.max),
+      turnaround: clampString(data.turnaround, LIMITS.service.turnaround.max),
+      subServices,
+      iconKey: data.iconKey,
+      imageUrl: clampString(data.imageUrl, LIMITS.service.imageUrlMax),
+      featured: Boolean(data.featured),
+      orderIndex: Number(data.orderIndex) || 1,
+      updatedAt: serverTimestamp(),
+    };
+
+    try {
+      if (storedServiceIds.size === 0) {
+        const batch = writeBatch(db);
+        const targetRef =
+          isNew || !data.id.trim()
+            ? doc(collection(db, 'services'))
+            : doc(db, 'services', data.id);
+        batch.set(targetRef, {
+          ...basePayload,
+          createdAt: serverTimestamp(),
+        });
+        for (const item of DEFAULT_SERVICES) {
+          if (isNew || item.id !== data.id) {
+            const { id, ...rest } = item;
+            batch.set(doc(db, 'services', id), {
+              ...rest,
+              createdAt: serverTimestamp(),
+              updatedAt: serverTimestamp(),
+            });
+          }
+        }
+        await batch.commit();
+      } else if (isNew) {
+        await addDoc(collection(db, 'services'), {
+          ...basePayload,
+          createdAt: serverTimestamp(),
+        });
+      } else if (storedServiceIds.has(data.id)) {
+        await updateDoc(doc(db, 'services', data.id), basePayload);
+      } else {
+        await setDoc(doc(db, 'services', data.id), {
+          ...basePayload,
+          createdAt: serverTimestamp(),
+        });
+      }
+    } catch (error) {
+      handleFirestoreError(
+        error,
+        isNew ? OperationType.CREATE : OperationType.UPDATE,
+        `services/${data.id || 'new'}`,
+      );
+    }
+  };
+
+  const deleteService = async (id: string) => {
+    if (!storedServiceIds.has(id)) return;
+    try {
+      await deleteDoc(doc(db, 'services', id));
+    } catch (error) {
+      handleFirestoreError(error, OperationType.DELETE, `services/${id}`);
+    }
+  };
+
   const saveClient = async (
     data: Omit<ClientItem, 'createdAt' | 'updatedAt'>,
     isNew: boolean,
@@ -476,7 +622,28 @@ export function AgencyDataProvider({ children }: { children: React.ReactNode }) 
     };
 
     try {
-      if (isNew) {
+      if (storedClientIds.size === 0) {
+        const batch = writeBatch(db);
+        const targetRef =
+          isNew || !data.id.trim()
+            ? doc(collection(db, 'clients'))
+            : doc(db, 'clients', data.id);
+        batch.set(targetRef, {
+          ...basePayload,
+          createdAt: serverTimestamp(),
+        });
+        for (const item of DEFAULT_CLIENTS) {
+          if (isNew || item.id !== data.id) {
+            const { id, ...rest } = item;
+            batch.set(doc(db, 'clients', id), {
+              ...rest,
+              createdAt: serverTimestamp(),
+              updatedAt: serverTimestamp(),
+            });
+          }
+        }
+        await batch.commit();
+      } else if (isNew) {
         await addDoc(collection(db, 'clients'), {
           ...basePayload,
           createdAt: serverTimestamp(),
@@ -523,7 +690,28 @@ export function AgencyDataProvider({ children }: { children: React.ReactNode }) 
     };
 
     try {
-      if (isNew) {
+      if (storedTestimonialIds.size === 0) {
+        const batch = writeBatch(db);
+        const targetRef =
+          isNew || !data.id.trim()
+            ? doc(collection(db, 'testimonials'))
+            : doc(db, 'testimonials', data.id);
+        batch.set(targetRef, {
+          ...basePayload,
+          createdAt: serverTimestamp(),
+        });
+        for (const item of DEFAULT_TESTIMONIALS) {
+          if (isNew || item.id !== data.id) {
+            const { id, ...rest } = item;
+            batch.set(doc(db, 'testimonials', id), {
+              ...rest,
+              createdAt: serverTimestamp(),
+              updatedAt: serverTimestamp(),
+            });
+          }
+        }
+        await batch.commit();
+      } else if (isNew) {
         await addDoc(collection(db, 'testimonials'), {
           ...basePayload,
           createdAt: serverTimestamp(),
@@ -584,7 +772,28 @@ export function AgencyDataProvider({ children }: { children: React.ReactNode }) 
     };
 
     try {
-      if (isNew) {
+      if (storedPlanIds.size === 0) {
+        const batch = writeBatch(db);
+        const targetRef =
+          isNew || !data.id.trim()
+            ? doc(collection(db, 'pricingPlans'))
+            : doc(db, 'pricingPlans', data.id);
+        batch.set(targetRef, {
+          ...basePayload,
+          createdAt: serverTimestamp(),
+        });
+        for (const item of DEFAULT_PRICING_PLANS) {
+          if (isNew || item.id !== data.id) {
+            const { id, ...rest } = item;
+            batch.set(doc(db, 'pricingPlans', id), {
+              ...rest,
+              createdAt: serverTimestamp(),
+              updatedAt: serverTimestamp(),
+            });
+          }
+        }
+        await batch.commit();
+      } else if (isNew) {
         await addDoc(collection(db, 'pricingPlans'), {
           ...basePayload,
           createdAt: serverTimestamp(),
@@ -718,9 +927,39 @@ export function AgencyDataProvider({ children }: { children: React.ReactNode }) 
           });
         }
       }
+      if (storedServiceIds.size === 0) {
+        for (const s of DEFAULT_SERVICES) {
+          const { id, ...rest } = s;
+          batch2.set(doc(db, 'services', id), {
+            ...rest,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        }
+      }
       await batch2.commit();
     } catch (error) {
       handleFirestoreError(error, OperationType.WRITE, 'seedDefaults');
+    }
+  };
+
+  const restoreDefaultServices = async () => {
+    const missingServices = DEFAULT_SERVICES.filter((item) => !storedServiceIds.has(item.id));
+    if (missingServices.length === 0) return;
+
+    try {
+      const batch = writeBatch(db);
+      for (const s of missingServices) {
+        const { id, ...rest } = s;
+        batch.set(doc(db, 'services', id), {
+          ...rest,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      }
+      await batch.commit();
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, 'services/restoreDefaults');
     }
   };
 
@@ -729,11 +968,13 @@ export function AgencyDataProvider({ children }: { children: React.ReactNode }) 
       value={{
         settings,
         projects,
+        services,
         clients,
         testimonials,
         pricingPlans,
         contactMessages,
         storedProjectIds,
+        storedServiceIds,
         storedClientIds,
         storedTestimonialIds,
         storedPlanIds,
@@ -748,6 +989,8 @@ export function AgencyDataProvider({ children }: { children: React.ReactNode }) 
         saveSiteSettings,
         saveProject,
         deleteProject,
+        saveService,
+        deleteService,
         saveClient,
         deleteClient,
         saveTestimonial,
@@ -758,6 +1001,7 @@ export function AgencyDataProvider({ children }: { children: React.ReactNode }) 
         updateContactStatus,
         deleteContactMessage,
         seedAllDefaults,
+        restoreDefaultServices,
       }}
     >
       {children}

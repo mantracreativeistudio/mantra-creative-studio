@@ -5,7 +5,7 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { AgencyDataProvider, useAgencyData } from './context/AgencyDataContext';
 import { Navbar } from './components/Navbar';
 import { HeroSection } from './components/HeroSection';
-import { ProjectGallerySection } from './components/ProjectGallerySection';
+import { ServicesMenuSection } from './components/ServicesMenuSection';
 import { ClientPortfolioSection } from './components/ClientPortfolioSection';
 import { TestimonialSliderSection } from './components/TestimonialSliderSection';
 import { PricingSection } from './components/PricingSection';
@@ -29,7 +29,7 @@ function hasOwnerAdminTrigger(): boolean {
 function AgencyShell() {
   const {
     settings,
-    projects,
+    services,
     clients,
     testimonials,
     pricingPlans,
@@ -138,13 +138,13 @@ function AgencyShell() {
             isDark={isDark}
             showAdminControls={showAdminControls}
             onToggleTheme={toggleTheme}
-            onExploreProjects={() => handleNavigateSection('proyek')}
+            onExploreProjects={() => handleNavigateSection('layanan')}
             onOpenPricing={() => handleNavigateSection('harga')}
             onOpenAdmin={() => openAdmin('pricing')}
           />
 
-          <ProjectGallerySection
-            projects={projects}
+          <ServicesMenuSection
+            services={services}
             agencyName={settings.agencyName}
             whatsappNumber={settings.whatsappNumber}
           />
@@ -164,6 +164,7 @@ function AgencyShell() {
           <ContactSection
             settings={settings}
             plans={pricingPlans}
+            services={services}
             onSubmitMessage={submitContactMessage}
           />
 

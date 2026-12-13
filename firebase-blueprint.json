@@ -446,6 +446,80 @@
         "role",
         "createdAt"
       ]
+    },
+    "Service": {
+      "title": "Service",
+      "description": "Daftar menu layanan dan jasa agensi beserta rincian sub-layanan di dalamnya.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "category": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 400
+        },
+        "priceEstimate": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "turnaround": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "subServices": {
+          "type": "array",
+          "description": "Daftar rincian jasa atau item menu di dalam layanan (maks. 16 item)."
+        },
+        "iconKey": {
+          "type": "string",
+          "enum": ["palette", "share", "globe", "megaphone", "layers"],
+          "maxLength": 30
+        },
+        "imageUrl": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 500
+        },
+        "featured": {
+          "type": "boolean"
+        },
+        "orderIndex": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "title",
+        "category",
+        "summary",
+        "priceEstimate",
+        "turnaround",
+        "subServices",
+        "iconKey",
+        "imageUrl",
+        "featured",
+        "orderIndex",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -490,6 +564,12 @@
         "$ref": "#/entities/AdminUser"
       },
       "description": "Daftar UID administrator terotorisasi."
+    },
+    "/services/{serviceId}": {
+      "schema": {
+        "$ref": "#/entities/Service"
+      },
+      "description": "Menu layanan dan jasa studio beserta rincian sub-layanan."
     }
   }
 }

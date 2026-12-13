@@ -58,7 +58,7 @@ export function ClientPortfolioSection({ clients }: ClientPortfolioSectionProps)
       <div className="max-w-[1200px] mx-auto px-6">
         <div className="max-w-2xl mb-12">
           <p className="text-xs font-semibold text-rose-600 dark:text-rose-400 mb-2">
-            03. Portofolio Klien
+            Portofolio Klien
           </p>
           <h2 className="font-display text-3xl md:text-4xl font-bold tracking-tight text-[#061B31] dark:text-[#F0F7FF] text-balance mb-4">
             Dipercaya Perusahaan Inovatif Lintas Sektor

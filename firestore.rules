@@ -201,6 +201,33 @@ service cloud.firestore {
       data.createdAt is timestamp;
     }
 
+    function isValidService(data) {
+      return data.keys().hasAll([
+        'title', 'category', 'summary', 'priceEstimate', 'turnaround',
+        'subServices', 'iconKey', 'imageUrl', 'featured', 'orderIndex', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'title', 'category', 'summary', 'priceEstimate', 'turnaround',
+        'subServices', 'iconKey', 'imageUrl', 'featured', 'orderIndex', 'createdAt', 'updatedAt'
+      ]) &&
+      isStringBounded(data.title, 2, 100) &&
+      isStringBounded(data.category, 2, 60) &&
+      isStringBounded(data.summary, 10, 400) &&
+      isStringBounded(data.priceEstimate, 2, 80) &&
+      isStringBounded(data.turnaround, 2, 60) &&
+      data.subServices is list &&
+      data.subServices.size() >= 1 &&
+      data.subServices.size() <= 16 &&
+      isStringBounded(data.subServices[0], 1, 80) &&
+      isStringBounded(data.iconKey, 2, 30) &&
+      data.iconKey in ['palette', 'share', 'globe', 'megaphone', 'layers'] &&
+      isStringBounded(data.imageUrl, 0, 500) &&
+      data.featured is bool &&
+      data.orderIndex is number &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
     // =========================================================
     // Collection Match Blocks
     // =========================================================
@@ -299,6 +326,21 @@ service cloud.firestore {
         incoming().createdAt == request.time;
       allow update: if false;
       allow delete: if isValidId(userId) && isAdmin() && userId != request.auth.uid;
+    }
+
+    match /services/{serviceId} {
+      allow get: if isValidId(serviceId);
+      allow list: if true;
+      allow create: if isValidId(serviceId) && isValidService(incoming()) && isAdmin() &&
+        incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidId(serviceId) && isValidService(incoming()) && isAdmin() &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'category', 'summary', 'priceEstimate', 'turnaround',
+          'subServices', 'iconKey', 'imageUrl', 'featured', 'orderIndex', 'updatedAt'
+        ]);
+      allow delete: if isValidId(serviceId) && isAdmin();
     }
   }
 }

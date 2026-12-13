@@ -94,3 +94,21 @@ export interface ContactMessage {
   createdAt?: unknown;
   updatedAt?: unknown;
 }
+
+export type ServiceIconKey = 'palette' | 'share' | 'globe' | 'megaphone' | 'layers';
+
+export interface ServiceItem {
+  id: string;
+  title: string;
+  category: string;
+  summary: string;
+  priceEstimate: string;
+  turnaround: string;
+  subServices: string[];
+  iconKey: ServiceIconKey;
+  imageUrl: string;
+  featured: boolean;
+  orderIndex: number;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}

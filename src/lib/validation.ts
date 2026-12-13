@@ -56,6 +56,16 @@ export const LIMITS = {
     budgetRange: { min: 2, max: 60 },
     message: { min: 5, max: 1200 },
   },
+  service: {
+    title: { min: 2, max: 100 },
+    category: { min: 2, max: 60 },
+    summary: { min: 10, max: 400 },
+    priceEstimate: { min: 2, max: 80 },
+    turnaround: { min: 2, max: 60 },
+    subServicesMax: 16,
+    subServiceItemMax: 80,
+    imageUrlMax: 500,
+  },
 } as const;
 
 export function clampString(value: string, max: number): string {

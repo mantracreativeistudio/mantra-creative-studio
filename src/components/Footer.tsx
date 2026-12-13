@@ -36,10 +36,10 @@ export function Footer({
           <div className="flex flex-wrap items-center gap-6 text-xs font-medium">
             <button
               type="button"
-              onClick={() => onNavigateSection('proyek')}
+              onClick={() => onNavigateSection('layanan')}
               className="hover:text-[#0284C7] dark:hover:text-[#38BDF8] transition-colors cursor-pointer"
             >
-              Proyek
+              Layanan
             </button>
             <button
               type="button"

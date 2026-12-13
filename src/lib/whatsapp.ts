@@ -1,4 +1,4 @@
-import { PricingPlan, ProjectItem } from '../types';
+import { PricingPlan, ProjectItem, ServiceItem } from '../types';
 import { normalizeWhatsappDigits } from './validation';
 
 export function buildWhatsappUrl(phone: string, message: string): string {
@@ -49,6 +49,24 @@ export function formatProjectInquiryMessage(
   agencyName: string,
 ): string {
   return `Halo tim ${agencyName}, saya melihat studi kasus *${project.title}* (${project.category}) di portfolio Anda dan tertarik membuat proyek serupa. Boleh kita jadwalkan konsultasi?`;
+}
+
+export function formatServiceOrderMessage(
+  service: ServiceItem,
+  agencyName: string,
+  selectedSubServices: string[] = [],
+  notes?: string,
+): string {
+  const chosenBlock =
+    selectedSubServices.length > 0
+      ? `\n\n*Kebutuhan Jasa yang Dipilih:*\n${selectedSubServices.map((item) => `- ${item}`).join('\n')}`
+      : '';
+
+  const notesBlock = notes?.trim() ? `\n\nCatatan Tambahan:\n${notes.trim()}` : '';
+
+  return `Halo tim ${agencyName}, saya tertarik memesan layanan *${service.title}* (${service.priceEstimate}).${chosenBlock}${notesBlock}
+
+Mohon informasi langkah selanjutnya & estimasi pengerjaannya. Terima kasih!`;
 }
 
 export function formatContactLeadMessage(params: {

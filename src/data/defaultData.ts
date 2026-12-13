@@ -2,6 +2,7 @@ import {
   ClientItem,
   PricingPlan,
   ProjectItem,
+  ServiceItem,
   SiteSettings,
   TestimonialItem,
 } from '../types';
@@ -33,7 +34,7 @@ export const PRESET_PROJECT_IMAGES = [
 
 export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   id: 'agency',
-  agencyName: 'Mantra Creative Studio',
+  agencyName: 'Mantra Creative Digital',
   tagline: 'Studio Produk Digital, Web Engineering & Sistem Brand',
   whatsappNumber: '6289512761251',
   contactEmail: 'mantracreativeindonesia@gmail.com',
@@ -312,5 +313,92 @@ export const DEFAULT_PRICING_PLANS: PricingPlan[] = [
     whatsappTemplate:
       'Halo tim Mantra Digital, perusahaan kami ingin mendiskusikan pengembangan produk digital skala khusus (Custom Product & SaaS).',
     orderIndex: 3,
+  },
+];
+
+export const DEFAULT_SERVICES: ServiceItem[] = [
+  {
+    id: 'srv_graphic_branding',
+    title: 'Graphic Desain & Branding',
+    category: 'Desain & Cetak',
+    summary:
+      'Solusi desain visual profesional untuk kebutuhan promosi cetak maupun digital agar identitas bisnis tampil rapi, konsisten, dan mudah diingat pelanggan.',
+    priceEstimate: 'Mulai Rp 150.000',
+    turnaround: '1–3 Hari Kerja',
+    subServices: [
+      'Desain Banner, Spanduk & Baliho',
+      'Desain Kalender Meja & Dinding',
+      'Desain Stiker, Label & Kemasan',
+      'Desain Brosur, Flyer & Daftar Menu',
+      'Logo & Panduan Identitas Brand',
+      'Desain Kartu Nama, ID Card & Merchandise',
+    ],
+    iconKey: 'palette',
+    imageUrl: '/src/assets/images/project_brand_identity_1797050960690.jpg',
+    featured: true,
+    orderIndex: 1,
+  },
+  {
+    id: 'srv_sosmed_management',
+    title: 'Sosial Media Manajemen',
+    category: 'Konten & Sosmed',
+    summary:
+      'Pengelolaan akun Instagram, TikTok, dan Facebook secara menyeluruh—mulai dari riset ide konten, produksi desain/video, hingga jadwal tayang rutin.',
+    priceEstimate: 'Mulai Rp 1.500.000 / bln',
+    turnaround: 'Rutin Bulanan',
+    subServices: [
+      'Perencanaan Kalender Konten Bulanan',
+      'Desain Feed & Carousel Instagram',
+      'Produksi & Editing Video Reels / TikTok',
+      'Copywriting Caption & Riset Hashtag',
+      'Optimasi Bio, Highlight & Jadwal Posting',
+      'Laporan Insight & Evaluasi Bulanan',
+    ],
+    iconKey: 'share',
+    imageUrl: '/src/assets/images/project_luxury_commerce_1797050958735.jpg',
+    featured: false,
+    orderIndex: 2,
+  },
+  {
+    id: 'srv_website_apps',
+    title: 'Pembuatan Website & Aplikasi',
+    category: 'Website & Mobile',
+    summary:
+      'Pengembangan website bisnis cepat, responsif di HP, dan aplikasi mobile modern yang terhubung langsung ke WhatsApp untuk meningkatkan kredibilitas & penjualan.',
+    priceEstimate: 'Mulai Rp 2.500.000',
+    turnaround: '1–4 Minggu',
+    subServices: [
+      'Landing Page Promo & Konversi Iklan',
+      'Website Company Profile Bisnis',
+      'Toko Online & Katalog Order WhatsApp',
+      'Sistem Web Custom & Dashboard Admin',
+      'Aplikasi Mobile Android / iOS',
+      'Optimasi Kecepatan, Domain & SEO Dasar',
+    ],
+    iconKey: 'globe',
+    imageUrl: '/src/assets/images/project_saas_analytics_1797050959272.jpg',
+    featured: false,
+    orderIndex: 3,
+  },
+  {
+    id: 'srv_digital_ads',
+    title: 'Jasa Iklan Digital (ADS)',
+    category: 'Performa & Iklan',
+    summary:
+      'Strategi dan pengelolaan iklan berbayar tertarget untuk mendatangkan calon pembeli potensial, chat WhatsApp harian, serta memaksimalkan ROI anggaran iklan Anda.',
+    priceEstimate: 'Mulai Rp 850.000 / kampanye',
+    turnaround: 'Setup 1–2 Hari',
+    subServices: [
+      'Meta Ads (Instagram & Facebook Ads)',
+      'TikTok Ads & Promosi Video Produk',
+      'Google Search & Google Maps Ads',
+      'Riset Target Audiens & Funnel Penjualan',
+      'Desain Gambar & Teks Materi Iklan',
+      'Monitoring Harian & Laporan Hasil ROI',
+    ],
+    iconKey: 'megaphone',
+    imageUrl: '/src/assets/images/project_fintech_app_1797050958043.jpg',
+    featured: false,
+    orderIndex: 4,
   },
 ];

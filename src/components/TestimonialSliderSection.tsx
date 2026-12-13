@@ -52,7 +52,7 @@ export function TestimonialSliderSection({ testimonials }: TestimonialSliderSect
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-10">
           <div>
             <p className="text-xs font-semibold text-rose-600 dark:text-rose-400 mb-2">
-              04. Testimoni Klien
+              Testimoni Klien
             </p>
             <h2 className="font-display text-3xl md:text-4xl font-bold tracking-tight text-[#061B31] dark:text-[#F0F7FF] text-balance">
               Cerita Nyata dari Pemimpin Produk

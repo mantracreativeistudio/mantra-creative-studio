@@ -130,7 +130,7 @@ export function HeroSection({
                 onClick={onExploreProjects}
                 className="text-sm font-medium text-[#284B6E] dark:text-[#9FC2E6] hover:text-rose-600 dark:hover:text-rose-400 underline underline-offset-4 transition-colors cursor-pointer whitespace-nowrap shrink-0 px-2 py-2"
               >
-                Jelajahi Studi Kasus
+                Jelajahi Layanan
               </button>
             </div>
           </motion.div>

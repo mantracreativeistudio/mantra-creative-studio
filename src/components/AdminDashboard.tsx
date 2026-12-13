@@ -22,7 +22,7 @@ import {
 } from 'lucide-react';
 import { useAgencyData } from '../context/AgencyDataContext';
 import { StudioLogoMark } from './Navbar';
-import { PRESET_PROJECT_IMAGES } from '../data/defaultData';
+import { DEFAULT_SERVICES, PRESET_PROJECT_IMAGES } from '../data/defaultData';
 import { PRIMARY_ADMIN_EMAIL } from '../firebase';
 import { LIMITS, normalizeWhatsappDigits } from '../lib/validation';
 import { buildWhatsappUrl } from '../lib/whatsapp';
@@ -31,8 +31,8 @@ import {
   ClientLogoStyle,
   ContactStatus,
   PricingPlan,
-  ProjectCategory,
-  ProjectItem,
+  ServiceIconKey,
+  ServiceItem,
   TestimonialItem,
 } from '../types';
 
@@ -53,12 +53,12 @@ export function AdminDashboard({
 }: AdminDashboardProps) {
   const {
     settings,
-    projects,
+    services,
     clients,
     testimonials,
     pricingPlans,
     contactMessages,
-    storedProjectIds,
+    storedServiceIds,
     storedClientIds,
     storedTestimonialIds,
     storedPlanIds,
@@ -69,8 +69,8 @@ export function AdminDashboard({
     signInAdmin,
     signOutAdmin,
     saveSiteSettings,
-    saveProject,
-    deleteProject,
+    saveService,
+    deleteService,
     saveClient,
     deleteClient,
     saveTestimonial,
@@ -80,6 +80,7 @@ export function AdminDashboard({
     updateContactStatus,
     deleteContactMessage,
     seedAllDefaults,
+    restoreDefaultServices,
   } = useAgencyData();
 
   const [activeTab, setActiveTab] = useState<AdminTab>(initialTab);
@@ -174,62 +175,54 @@ export function AdminDashboard({
   };
 
   // =========================================================
-  // Project Editor State
+  // Service Menu Editor State
   // =========================================================
-  const [editingProject, setEditingProject] = useState<{
+  const [editingService, setEditingService] = useState<{
     id: string;
     isNew: boolean;
     title: string;
-    client: string;
-    category: ProjectCategory;
-    year: string;
-    impactMetric: string;
+    category: string;
     summary: string;
-    challenge: string;
-    solution: string;
-    deliverablesText: string;
+    priceEstimate: string;
+    turnaround: string;
+    subServices: string[];
+    iconKey: ServiceIconKey;
     imageUrl: string;
-    liveUrl: string;
     featured: boolean;
     orderIndex: number;
   } | null>(null);
 
-  const openProjectEditor = (project?: ProjectItem) => {
-    if (project) {
-      setEditingProject({
-        id: project.id,
+  const openServiceEditor = (service?: ServiceItem) => {
+    if (service) {
+      setEditingService({
+        id: service.id,
         isNew: false,
-        title: project.title,
-        client: project.client,
-        category: project.category,
-        year: project.year,
-        impactMetric: project.impactMetric,
-        summary: project.summary,
-        challenge: project.challenge,
-        solution: project.solution,
-        deliverablesText: project.deliverables.join('\n'),
-        imageUrl: project.imageUrl,
-        liveUrl: project.liveUrl,
-        featured: project.featured,
-        orderIndex: project.orderIndex,
+        title: service.title,
+        category: service.category,
+        summary: service.summary,
+        priceEstimate: service.priceEstimate,
+        turnaround: service.turnaround,
+        subServices:
+          service.subServices.length > 0 ? service.subServices : ['Konsultasi & Eksekusi'],
+        iconKey: service.iconKey,
+        imageUrl: service.imageUrl,
+        featured: service.featured,
+        orderIndex: service.orderIndex,
       });
     } else {
-      setEditingProject({
+      setEditingService({
         id: '',
         isNew: true,
         title: '',
-        client: '',
-        category: 'Web Platform',
-        year: '2026',
-        impactMetric: '+120% Konversi Digital',
+        category: 'Desain & Cetak',
         summary: '',
-        challenge: '',
-        solution: '',
-        deliverablesText: 'UI/UX Design\nFrontend Engineering',
+        priceEstimate: 'Mulai Rp 250.000',
+        turnaround: '2–5 Hari Kerja',
+        subServices: ['Konsultasi & Eksekusi'],
+        iconKey: 'palette',
         imageUrl: PRESET_PROJECT_IMAGES[0].url,
-        liveUrl: '',
         featured: false,
-        orderIndex: projects.length + 1,
+        orderIndex: services.length + 1,
       });
     }
   };
@@ -322,10 +315,14 @@ export function AdminDashboard({
 
   const needsInitialSeed =
     !hasStoredSettings ||
-    storedProjectIds.size === 0 ||
+    storedServiceIds.size === 0 ||
     storedClientIds.size === 0 ||
     storedTestimonialIds.size === 0 ||
     storedPlanIds.size === 0;
+
+  const hasMissingDefaultServices = DEFAULT_SERVICES.some(
+    (item) => !storedServiceIds.has(item.id),
+  );
 
   // =========================================================
   // Handlers
@@ -389,47 +386,42 @@ export function AdminDashboard({
     }
   };
 
-  const handleSaveProject = async (e: React.FormEvent) => {
+  const handleSaveService = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!editingProject) return;
-    const deliverables = editingProject.deliverablesText
-      .split('\n')
-      .map((s) => s.trim())
-      .filter(Boolean);
+    if (!editingService) return;
     if (
-      editingProject.title.trim().length < 2 ||
-      editingProject.summary.trim().length < 10 ||
-      editingProject.challenge.trim().length < 10 ||
-      editingProject.solution.trim().length < 10
+      editingService.title.trim().length < 2 ||
+      editingService.category.trim().length < 2 ||
+      editingService.summary.trim().length < 10
     ) {
-      showToast('error', 'Judul, ringkasan, tantangan, dan solusi minimal 10 karakter.');
+      showToast('error', 'Nama layanan, kategori, dan deskripsi (min. 10 karakter) wajib diisi.');
       return;
     }
     setBusy(true);
     try {
-      await saveProject(
+      await saveService(
         {
-          id: editingProject.id,
-          title: editingProject.title,
-          client: editingProject.client,
-          category: editingProject.category,
-          year: editingProject.year,
-          impactMetric: editingProject.impactMetric,
-          summary: editingProject.summary,
-          challenge: editingProject.challenge,
-          solution: editingProject.solution,
-          deliverables: deliverables.length > 0 ? deliverables : ['Web Engineering'],
-          imageUrl: editingProject.imageUrl,
-          liveUrl: editingProject.liveUrl,
-          featured: editingProject.featured,
-          orderIndex: editingProject.orderIndex,
+          id: editingService.id,
+          title: editingService.title,
+          category: editingService.category,
+          summary: editingService.summary,
+          priceEstimate: editingService.priceEstimate,
+          turnaround: editingService.turnaround,
+          subServices:
+            editingService.subServices.length > 0
+              ? editingService.subServices
+              : ['Konsultasi & Eksekusi'],
+          iconKey: editingService.iconKey,
+          imageUrl: editingService.imageUrl,
+          featured: editingService.featured,
+          orderIndex: editingService.orderIndex,
         },
-        editingProject.isNew,
+        editingService.isNew,
       );
-      setEditingProject(null);
-      showToast('success', 'Proyek portofolio berhasil disimpan.');
+      setEditingService(null);
+      showToast('success', 'Menu layanan & jasa berhasil disimpan secara real-time.');
     } catch {
-      showToast('error', 'Gagal menyimpan proyek.');
+      showToast('error', 'Gagal menyimpan menu layanan.');
     } finally {
       setBusy(false);
     }
@@ -507,6 +499,18 @@ export function AdminDashboard({
       showToast('success', 'Seluruh data awal studio telah disinkronkan ke Firestore.');
     } catch {
       showToast('error', 'Gagal menyinkronkan data awal ke database.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleRestoreDefaultServices = async () => {
+    setBusy(true);
+    try {
+      await restoreDefaultServices();
+      showToast('success', 'Menu layanan & jasa bawaan (4 layanan) berhasil dipulihkan.');
+    } catch {
+      showToast('error', 'Gagal memulihkan menu layanan bawaan.');
     } finally {
       setBusy(false);
     }
@@ -594,7 +598,7 @@ export function AdminDashboard({
 
   const tabs: Array<{ id: AdminTab; label: string; icon: React.ReactNode; count?: number }> = [
     { id: 'pricing', label: 'Daftar Harga', icon: <Tag className="w-4 h-4" />, count: pricingPlans.length },
-    { id: 'projects', label: 'Galeri Proyek', icon: <Layers className="w-4 h-4" />, count: projects.length },
+    { id: 'projects', label: 'Layanan & Jasa', icon: <Layers className="w-4 h-4" />, count: services.length },
     { id: 'clients', label: 'Portofolio Klien', icon: <Users className="w-4 h-4" />, count: clients.length },
     { id: 'testimonials', label: 'Testimoni', icon: <Quote className="w-4 h-4" />, count: testimonials.length },
     { id: 'settings', label: 'Inbox & Pengaturan', icon: <Inbox className="w-4 h-4" />, count: contactMessages.length },
@@ -940,244 +944,182 @@ export function AdminDashboard({
         )}
 
         {/* =========================================================
-            TAB 2: GALERI PROYEK
+            TAB 2: MENU LAYANAN & JASA
            ========================================================= */}
         {activeTab === 'projects' && (
           <div className="space-y-6">
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div>
                 <h2 className="font-display text-xl font-bold text-[#061B31] dark:text-[#F0F7FF]">
-                  Kelola Galeri Proyek & Studi Kasus
+                  Kelola Menu Layanan & Jasa
                 </h2>
                 <p className="text-xs text-[#284B6E] dark:text-[#B4CEE8] mt-1">
-                  Tambahkan studi kasus baru atau perbarui metrik pencapaian klien secara real-time.
+                  Tambahkan atau perbarui daftar layanan dan jasa studio secara real-time.
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={() => openProjectEditor()}
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-rose-600 text-white text-xs font-semibold hover:bg-rose-700 transition-colors cursor-pointer"
-              >
-                <Plus className="w-4 h-4" />
-                <span>Tambah Proyek</span>
-              </button>
+              <div className="flex flex-wrap items-center gap-3">
+                {storedServiceIds.size > 0 && hasMissingDefaultServices && (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void handleRestoreDefaultServices()}
+                    className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#0284C7] text-white text-xs font-semibold hover:bg-[#0369A1] disabled:opacity-60 transition-colors cursor-pointer"
+                  >
+                    <RotateCcw className="w-4 h-4" />
+                    <span>Pulihkan Layanan Bawaan</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => openServiceEditor()}
+                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-rose-600 text-white text-xs font-semibold hover:bg-rose-700 transition-colors cursor-pointer"
+                >
+                  <Plus className="w-4 h-4" />
+                  <span>Tambah Layanan</span>
+                </button>
+              </div>
             </div>
 
-            {editingProject && (
+            {editingService && (
               <form
-                onSubmit={handleSaveProject}
+                onSubmit={handleSaveService}
                 className="rounded-2xl border border-rose-400/50 dark:border-rose-500/50 bg-white dark:bg-[#0A2038] p-6 space-y-4"
               >
                 <h3 className="font-display text-lg font-bold text-[#061B31] dark:text-[#F0F7FF]">
-                  {editingProject.isNew ? 'Tambah Proyek Baru' : `Edit Proyek: ${editingProject.title}`}
+                  {editingService.isNew
+                    ? 'Tambah Layanan Baru'
+                    : `Edit Layanan: ${editingService.title}`}
                 </h3>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                   <div>
-                    <label className="block text-xs font-medium mb-1">Judul Proyek *</label>
+                    <label className="block text-xs font-medium mb-1">Nama Layanan *</label>
                     <input
                       type="text"
                       required
-                      maxLength={LIMITS.project.title.max}
-                      value={editingProject.title}
+                      maxLength={LIMITS.service.title.max}
+                      value={editingService.title}
                       onChange={(e) =>
-                        setEditingProject({ ...editingProject, title: e.target.value })
+                        setEditingService({ ...editingService, title: e.target.value })
                       }
+                      placeholder="Graphic Desain & Branding"
                       className={inputClass}
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium mb-1">Nama Klien *</label>
+                    <label className="block text-xs font-medium mb-1">Kategori Menu *</label>
                     <input
                       type="text"
                       required
-                      maxLength={LIMITS.project.client.max}
-                      value={editingProject.client}
+                      maxLength={LIMITS.service.category.max}
+                      value={editingService.category}
                       onChange={(e) =>
-                        setEditingProject({ ...editingProject, client: e.target.value })
+                        setEditingService({ ...editingService, category: e.target.value })
                       }
+                      placeholder="Desain & Cetak"
                       className={inputClass}
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium mb-1">Kategori *</label>
-                    <select
-                      value={editingProject.category}
-                      onChange={(e) =>
-                        setEditingProject({
-                          ...editingProject,
-                          category: e.target.value as ProjectCategory,
-                        })
-                      }
-                      className={inputClass}
-                    >
-                      <option value="Web Platform">Web Platform</option>
-                      <option value="Mobile App">Mobile App</option>
-                      <option value="SaaS & Product">SaaS & Product</option>
-                      <option value="Brand System">Brand System</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label className="block text-xs font-medium mb-1">Tahun *</label>
+                    <label className="block text-xs font-medium mb-1">Mulai Harga *</label>
                     <input
                       type="text"
                       required
-                      maxLength={LIMITS.project.year.max}
-                      value={editingProject.year}
+                      maxLength={LIMITS.service.priceEstimate.max}
+                      value={editingService.priceEstimate}
                       onChange={(e) =>
-                        setEditingProject({ ...editingProject, year: e.target.value })
+                        setEditingService({ ...editingService, priceEstimate: e.target.value })
                       }
+                      placeholder="Mulai Rp 150.000"
                       className={`${inputClass} font-mono-nums`}
                     />
                   </div>
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-xs font-medium mb-1">Metrik Dampak *</label>
+                    <label className="block text-xs font-medium mb-1">Estimasi Pengerjaan *</label>
                     <input
                       type="text"
                       required
-                      maxLength={LIMITS.project.impactMetric.max}
-                      value={editingProject.impactMetric}
+                      maxLength={LIMITS.service.turnaround.max}
+                      value={editingService.turnaround}
                       onChange={(e) =>
-                        setEditingProject({ ...editingProject, impactMetric: e.target.value })
+                        setEditingService({ ...editingService, turnaround: e.target.value })
                       }
+                      placeholder="1–3 Hari Kerja"
                       className={inputClass}
                     />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-medium mb-1">URL Gambar / Preset Studio</label>
-                    <div className="flex gap-2">
-                      <input
-                        type="text"
-                        maxLength={LIMITS.project.imageUrlMax}
-                        value={editingProject.imageUrl}
-                        onChange={(e) =>
-                          setEditingProject({ ...editingProject, imageUrl: e.target.value })
-                        }
-                        className={inputClass}
-                      />
-                      <select
-                        value=""
-                        onChange={(e) => {
-                          if (e.target.value) {
-                            setEditingProject({ ...editingProject, imageUrl: e.target.value });
-                          }
-                        }}
-                        className="px-2.5 py-2 rounded-lg border border-[#C5DAF0] dark:border-[#1B426A] bg-[#F3F8FD] dark:bg-[#051324] text-xs"
-                      >
-                        <option value="">Pilih Preset...</option>
-                        {PRESET_PROJECT_IMAGES.map((img) => (
-                          <option key={img.url} value={img.url}>
-                            {img.label}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
                   </div>
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium mb-1">Ringkasan Proyek *</label>
+                  <label className="block text-xs font-medium mb-1">Deskripsi Singkat Layanan *</label>
                   <textarea
                     rows={2}
                     required
-                    maxLength={LIMITS.project.summary.max}
-                    value={editingProject.summary}
+                    maxLength={LIMITS.service.summary.max}
+                    value={editingService.summary}
                     onChange={(e) =>
-                      setEditingProject({ ...editingProject, summary: e.target.value })
+                      setEditingService({ ...editingService, summary: e.target.value })
                     }
                     className={inputClass}
                   />
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-end">
                   <div>
-                    <label className="block text-xs font-medium mb-1">Tantangan *</label>
-                    <textarea
-                      rows={3}
-                      required
-                      maxLength={LIMITS.project.challenge.max}
-                      value={editingProject.challenge}
+                    <label className="block text-xs font-medium mb-1">Ikon Kategori</label>
+                    <select
+                      value={editingService.iconKey}
                       onChange={(e) =>
-                        setEditingProject({ ...editingProject, challenge: e.target.value })
+                        setEditingService({
+                          ...editingService,
+                          iconKey: e.target.value as ServiceIconKey,
+                        })
                       }
                       className={inputClass}
-                    />
+                    >
+                      <option value="palette">Desain & Branding (Palet)</option>
+                      <option value="share">Sosial Media (Share)</option>
+                      <option value="globe">Website & Aplikasi (Globe)</option>
+                      <option value="megaphone">Iklan Digital / ADS (Megaphone)</option>
+                      <option value="layers">Layanan Umum (Layers)</option>
+                    </select>
                   </div>
-                  <div>
-                    <label className="block text-xs font-medium mb-1">Solusi *</label>
-                    <textarea
-                      rows={3}
-                      required
-                      maxLength={LIMITS.project.solution.max}
-                      value={editingProject.solution}
-                      onChange={(e) =>
-                        setEditingProject({ ...editingProject, solution: e.target.value })
-                      }
-                      className={inputClass}
-                    />
-                  </div>
-                </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
-                  <div>
-                    <label className="block text-xs font-medium mb-1">
-                      Deliverables (1 per baris)
-                    </label>
-                    <textarea
-                      rows={2}
-                      value={editingProject.deliverablesText}
-                      onChange={(e) =>
-                        setEditingProject({ ...editingProject, deliverablesText: e.target.value })
-                      }
-                      className={inputClass}
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-medium mb-1">URL Live (Opsional)</label>
-                    <input
-                      type="text"
-                      maxLength={LIMITS.project.liveUrlMax}
-                      value={editingProject.liveUrl}
-                      onChange={(e) =>
-                        setEditingProject({ ...editingProject, liveUrl: e.target.value })
-                      }
-                      className={inputClass}
-                    />
-                  </div>
-                  <div className="flex items-center justify-between gap-4">
+                  <div className="flex items-center justify-between gap-4 pb-1.5">
                     <label className="inline-flex items-center gap-2 text-xs font-medium cursor-pointer">
                       <input
                         type="checkbox"
-                        checked={editingProject.featured}
+                        checked={editingService.featured}
                         onChange={(e) =>
-                          setEditingProject({ ...editingProject, featured: e.target.checked })
+                          setEditingService({ ...editingService, featured: e.target.checked })
                         }
                       />
-                      <span>Unggulan (2 Kolom)</span>
+                      <span>Sorot sebagai Layanan Utama</span>
                     </label>
-                    <input
-                      type="number"
-                      min={1}
-                      max={99}
-                      value={editingProject.orderIndex}
-                      onChange={(e) =>
-                        setEditingProject({
-                          ...editingProject,
-                          orderIndex: Number(e.target.value) || 1,
-                        })
-                      }
-                      className="w-16 px-2 py-1 rounded-lg border border-[#C5DAF0] dark:border-[#1B426A] bg-[#F3F8FD] dark:bg-[#051324] text-sm font-mono-nums"
-                    />
+
+                    <div className="flex items-center gap-2">
+                      <label className="text-xs text-[#4B6E91] dark:text-[#7DA4CB]">Urutan:</label>
+                      <input
+                        type="number"
+                        min={1}
+                        max={99}
+                        value={editingService.orderIndex}
+                        onChange={(e) =>
+                          setEditingService({
+                            ...editingService,
+                            orderIndex: Number(e.target.value) || 1,
+                          })
+                        }
+                        className="w-16 px-2 py-1 rounded-lg border border-[#C5DAF0] dark:border-[#1B426A] bg-[#F3F8FD] dark:bg-[#051324] text-sm font-mono-nums"
+                      />
+                    </div>
                   </div>
                 </div>
 
                 <div className="flex items-center justify-end gap-3 pt-2">
                   <button
                     type="button"
-                    onClick={() => setEditingProject(null)}
+                    onClick={() => setEditingService(null)}
                     className="px-4 py-2 rounded-xl border border-[#C5DAF0] dark:border-[#1B426A] text-xs font-medium cursor-pointer"
                   >
                     Batal
@@ -1187,42 +1129,47 @@ export function AdminDashboard({
                     disabled={busy}
                     className="px-5 py-2 rounded-xl bg-rose-600 text-white text-xs font-semibold hover:bg-rose-700 disabled:opacity-60 cursor-pointer"
                   >
-                    {busy ? 'Menyimpan...' : 'Simpan Proyek'}
+                    {busy ? 'Menyimpan...' : 'Simpan Layanan'}
                   </button>
                 </div>
               </form>
             )}
 
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {projects.map((project) => (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              {services.map((service) => (
                 <div
-                  key={project.id}
+                  key={service.id}
                   className="rounded-2xl border border-[#D3E3F3] dark:border-[#183B5E] bg-white dark:bg-[#0A2038] p-5 flex flex-col justify-between gap-4"
                 >
                   <div>
-                    <p className="text-xs text-[#4B6E91] dark:text-[#7DA4CB]">
-                      {project.category} · {project.year}
-                    </p>
+                    <div className="flex items-center justify-between gap-2 text-xs text-[#4B6E91] dark:text-[#7DA4CB]">
+                      <span>
+                        {service.category} · {service.turnaround}
+                      </span>
+                      <span className="font-mono-nums font-semibold text-[#0284C7] dark:text-[#38BDF8]">
+                        {service.priceEstimate}
+                      </span>
+                    </div>
                     <h3 className="font-display text-lg font-bold text-[#061B31] dark:text-[#F0F7FF] mt-1">
-                      {project.title}
+                      {service.title}
                     </h3>
-                    <p className="text-xs text-[#0284C7] dark:text-[#38BDF8] font-mono-nums mt-1">
-                      {project.impactMetric}
+                    <p className="text-xs text-[#284B6E] dark:text-[#B4CEE8] mt-1 line-clamp-2">
+                      {service.summary}
                     </p>
                   </div>
                   <div className="flex items-center justify-between pt-3 border-t border-[#E6F0FA] dark:border-[#163659]">
                     <button
                       type="button"
-                      onClick={() => openProjectEditor(project)}
+                      onClick={() => openServiceEditor(service)}
                       className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#C5DAF0] dark:border-[#1B426A] text-xs font-medium hover:border-[#0284C7] cursor-pointer"
                     >
                       <Edit3 className="w-3.5 h-3.5" />
                       <span>Ubah</span>
                     </button>
-                    {storedProjectIds.has(project.id) && (
+                    {storedServiceIds.has(service.id) && (
                       <button
                         type="button"
-                        onClick={() => void deleteProject(project.id)}
+                        onClick={() => void deleteService(service.id)}
                         className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 cursor-pointer"
                       >
                         <Trash2 className="w-3.5 h-3.5" />

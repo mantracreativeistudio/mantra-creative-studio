@@ -1,12 +1,13 @@
 import React, { useState } from 'react';
 import { CheckCircle2, Mail, MapPin, MessageCircle, Send } from 'lucide-react';
-import { PricingPlan, SiteSettings } from '../types';
+import { PricingPlan, ServiceItem, SiteSettings } from '../types';
 import { isValidEmail, LIMITS, normalizeWhatsappDigits } from '../lib/validation';
 import { buildWhatsappUrl, formatContactLeadMessage } from '../lib/whatsapp';
 
 interface ContactSectionProps {
   settings: SiteSettings;
   plans: PricingPlan[];
+  services: ServiceItem[];
   onSubmitMessage: (data: {
     name: string;
     email: string;
@@ -25,11 +26,19 @@ const BUDGET_OPTIONS = [
   'Di atas Rp 80 Juta',
 ];
 
-export function ContactSection({ settings, plans, onSubmitMessage }: ContactSectionProps) {
-  const serviceOptions = [
-    ...plans.map((p) => p.name),
-    'Konsultasi Produk Kustom',
-  ];
+export function ContactSection({
+  settings,
+  plans,
+  services,
+  onSubmitMessage,
+}: ContactSectionProps) {
+  const serviceOptions = Array.from(
+    new Set([
+      ...services.map((s) => s.title),
+      ...plans.map((p) => p.name),
+      'Konsultasi Produk Kustom',
+    ]),
+  );
 
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -119,7 +128,7 @@ export function ContactSection({ settings, plans, onSubmitMessage }: ContactSect
           <div className="lg:col-span-5 flex flex-col justify-between gap-8">
             <div>
               <p className="text-xs font-semibold text-rose-600 dark:text-rose-400 mb-2">
-                05. Formulir Kontak & Konsultasi
+                Formulir Kontak &amp; Konsultasi
               </p>
               <h2 className="font-display text-3xl md:text-4xl font-bold tracking-tight text-[#061B31] dark:text-[#F0F7FF] text-balance mb-4">
                 Diskusikan Target Digital Anda Bersama Kami
