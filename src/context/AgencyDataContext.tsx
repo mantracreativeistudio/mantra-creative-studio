@@ -32,6 +32,9 @@ import {
   DEFAULT_TESTIMONIALS,
 } from '../data/defaultData';
 import {
+  AnalyticsEvent,
+  AnalyticsEventType,
+  AnalyticsSection,
   ClientItem,
   ContactMessage,
   ContactStatus,
@@ -43,6 +46,11 @@ import {
   TestimonialItem,
 } from '../types';
 import { clampString, LIMITS, normalizeWhatsappDigits } from '../lib/validation';
+import {
+  detectDeviceType,
+  getAnonymousVisitorId,
+  getReferrerSource,
+} from '../lib/analytics';
 
 interface AgencyDataContextValue {
   settings: SiteSettings;
@@ -53,6 +61,7 @@ interface AgencyDataContextValue {
   testimonials: TestimonialItem[];
   pricingPlans: PricingPlan[];
   contactMessages: ContactMessage[];
+  analyticsEvents: AnalyticsEvent[];
   storedProjectIds: Set<string>;
   storedServiceIds: Set<string>;
   storedPromoIds: Set<string>;
@@ -91,6 +100,14 @@ interface AgencyDataContextValue {
   ) => Promise<void>;
   updateContactStatus: (id: string, status: ContactStatus) => Promise<void>;
   deleteContactMessage: (id: string) => Promise<void>;
+  trackAnalyticsEvent: (params: {
+    eventType: AnalyticsEventType;
+    targetSection: AnalyticsSection;
+    label: string;
+    itemTitle?: string;
+  }) => Promise<void>;
+  deleteAnalyticsEvent: (id: string) => Promise<void>;
+  clearAnalyticsEvents: () => Promise<void>;
   seedAllDefaults: () => Promise<void>;
   restoreDefaultServices: () => Promise<void>;
   restoreDefaultPromos: () => Promise<void>;
@@ -128,6 +145,7 @@ export function AgencyDataProvider({ children }: { children: React.ReactNode }) 
   const [storedPlanIds, setStoredPlanIds] = useState<Set<string>>(new Set());
 
   const [contactMessages, setContactMessages] = useState<ContactMessage[]>([]);
+  const [analyticsEvents, setAnalyticsEvents] = useState<AnalyticsEvent[]>([]);
   const [loadingData, setLoadingData] = useState(true);
 
   if (fatalError) {
@@ -459,6 +477,49 @@ export function AgencyDataProvider({ children }: { children: React.ReactNode }) 
       (err) => {
         try {
           handleFirestoreError(err, OperationType.LIST, 'contactMessages');
+        } catch (structuredErr) {
+          setFatalError(structuredErr as Error);
+        }
+      },
+    );
+
+    return unsubscribe;
+  }, [authReady, isAdmin]);
+
+  // Admin-only real-time listener for analyticsEvents
+  useEffect(() => {
+    if (!authReady || !isAdmin) {
+      setAnalyticsEvents([]);
+      return;
+    }
+
+    const q = query(
+      collection(db, 'analyticsEvents'),
+      orderBy('createdAt', 'desc'),
+      limit(120),
+    );
+    const unsubscribe = onSnapshot(
+      q,
+      (snap) => {
+        const items: AnalyticsEvent[] = snap.docs.map((docSnap) => {
+          const d = docSnap.data();
+          return {
+            id: docSnap.id,
+            eventType: d.eventType || 'page_view',
+            targetSection: d.targetSection || 'website',
+            label: String(d.label || ''),
+            itemTitle: String(d.itemTitle || ''),
+            deviceType: d.deviceType || 'Desktop',
+            referrerSource: String(d.referrerSource || 'Akses Langsung'),
+            visitorId: String(d.visitorId || ''),
+            createdAt: d.createdAt,
+          };
+        });
+        setAnalyticsEvents(items);
+      },
+      (err) => {
+        try {
+          handleFirestoreError(err, OperationType.LIST, 'analyticsEvents');
         } catch (structuredErr) {
           setFatalError(structuredErr as Error);
         }
@@ -988,6 +1049,55 @@ export function AgencyDataProvider({ children }: { children: React.ReactNode }) 
     }
   };
 
+  const trackAnalyticsEvent = async (params: {
+    eventType: AnalyticsEventType;
+    targetSection: AnalyticsSection;
+    label: string;
+    itemTitle?: string;
+  }) => {
+    const cleanLabel = clampString(params.label, LIMITS.analyticsEvent.label.max);
+    if (cleanLabel.length < LIMITS.analyticsEvent.label.min) return;
+
+    const payload = {
+      eventType: params.eventType,
+      targetSection: params.targetSection,
+      label: cleanLabel,
+      itemTitle: clampString(params.itemTitle || '', LIMITS.analyticsEvent.itemTitleMax),
+      deviceType: detectDeviceType(),
+      referrerSource: getReferrerSource(),
+      visitorId: getAnonymousVisitorId(),
+      createdAt: serverTimestamp(),
+    };
+
+    try {
+      await addDoc(collection(db, 'analyticsEvents'), payload);
+    } catch (error) {
+      // Never block public visitor browsing or WhatsApp redirects if analytics write fails
+      console.warn('Analytics logging skipped:', error);
+    }
+  };
+
+  const deleteAnalyticsEvent = async (id: string) => {
+    try {
+      await deleteDoc(doc(db, 'analyticsEvents', id));
+    } catch (error) {
+      handleFirestoreError(error, OperationType.DELETE, `analyticsEvents/${id}`);
+    }
+  };
+
+  const clearAnalyticsEvents = async () => {
+    if (analyticsEvents.length === 0) return;
+    try {
+      const batch = writeBatch(db);
+      for (const item of analyticsEvents) {
+        batch.delete(doc(db, 'analyticsEvents', item.id));
+      }
+      await batch.commit();
+    } catch (error) {
+      handleFirestoreError(error, OperationType.DELETE, 'analyticsEvents/clear');
+    }
+  };
+
   const seedAllDefaults = async () => {
     try {
       const batch1 = writeBatch(db);
@@ -1124,6 +1234,7 @@ export function AgencyDataProvider({ children }: { children: React.ReactNode }) 
         testimonials,
         pricingPlans,
         contactMessages,
+        analyticsEvents,
         storedProjectIds,
         storedServiceIds,
         storedPromoIds,
@@ -1154,6 +1265,9 @@ export function AgencyDataProvider({ children }: { children: React.ReactNode }) 
         submitContactMessage,
         updateContactStatus,
         deleteContactMessage,
+        trackAnalyticsEvent,
+        deleteAnalyticsEvent,
+        clearAnalyticsEvents,
         seedAllDefaults,
         restoreDefaultServices,
         restoreDefaultPromos,

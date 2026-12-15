@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { CheckCircle2, Mail, MapPin, MessageCircle, Send } from 'lucide-react';
-import { PricingPlan, ServiceItem, SiteSettings } from '../types';
+import { AnalyticsEventType, AnalyticsSection, PricingPlan, ServiceItem, SiteSettings } from '../types';
 import { isValidEmail, LIMITS, normalizeWhatsappDigits } from '../lib/validation';
 import { buildWhatsappUrl, formatContactLeadMessage } from '../lib/whatsapp';
 
@@ -17,6 +17,12 @@ interface ContactSectionProps {
     budgetRange: string;
     message: string;
   }) => Promise<void>;
+  onTrackClick?: (params: {
+    eventType: AnalyticsEventType;
+    targetSection: AnalyticsSection;
+    label: string;
+    itemTitle?: string;
+  }) => void;
 }
 
 const BUDGET_OPTIONS = [
@@ -31,6 +37,7 @@ export function ContactSection({
   plans,
   services,
   onSubmitMessage,
+  onTrackClick,
 }: ContactSectionProps) {
   const serviceOptions = Array.from(
     new Set([
@@ -149,6 +156,14 @@ export function ContactSection({
                       )}
                       target="_blank"
                       rel="noopener noreferrer"
+                      onClick={() =>
+                        onTrackClick?.({
+                          eventType: 'whatsapp_click',
+                          targetSection: 'kontak',
+                          label: 'Kontak: WhatsApp Resmi',
+                          itemTitle: 'Konsultasi Langsung',
+                        })
+                      }
                       className="font-mono-nums font-semibold text-[#061B31] dark:text-[#F0F7FF] hover:text-rose-600 dark:hover:text-rose-400 transition-colors"
                     >
                       +{settings.whatsappNumber}
@@ -207,6 +222,14 @@ export function ContactSection({
                       )}
                       target="_blank"
                       rel="noopener noreferrer"
+                      onClick={() =>
+                        onTrackClick?.({
+                          eventType: 'whatsapp_click',
+                          targetSection: 'kontak',
+                          label: `Kontak: Salinan Brief (${submittedPayload.serviceInterest})`,
+                          itemTitle: submittedPayload.serviceInterest,
+                        })
+                      }
                       className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-rose-600 text-white text-sm font-semibold hover:bg-rose-700 transition-colors"
                     >
                       <MessageCircle className="w-4 h-4" />

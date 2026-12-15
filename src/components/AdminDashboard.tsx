@@ -1,22 +1,29 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
+  BarChart3,
   Check,
   Database,
+  Eye,
+  Globe,
   Image as ImageIcon,
   Inbox,
   Layers,
   LogIn,
   LogOut,
   MessageCircle,
+  Monitor,
   Moon,
+  MousePointerClick,
   Plus,
   Quote,
   RotateCcw,
   Settings,
   ShieldAlert,
+  Smartphone,
   Sparkles,
   Sun,
+  Tablet,
   Tag,
   Trash2,
   Users,
@@ -31,9 +38,11 @@ import {
   PRESET_PROMO_IMAGES,
 } from '../data/defaultData';
 import { PRIMARY_ADMIN_EMAIL } from '../firebase';
+import { formatAnalyticsTimestamp } from '../lib/analytics';
 import { LIMITS, normalizeWhatsappDigits } from '../lib/validation';
 import { buildWhatsappUrl } from '../lib/whatsapp';
 import {
+  AnalyticsEventType,
   ClientItem,
   ClientLogoStyle,
   ContactStatus,
@@ -44,7 +53,14 @@ import {
   TestimonialItem,
 } from '../types';
 
-type AdminTab = 'promos' | 'pricing' | 'projects' | 'clients' | 'testimonials' | 'settings';
+type AdminTab =
+  | 'analytics'
+  | 'promos'
+  | 'pricing'
+  | 'projects'
+  | 'clients'
+  | 'testimonials'
+  | 'settings';
 
 interface AdminDashboardProps {
   initialTab?: AdminTab;
@@ -67,6 +83,7 @@ export function AdminDashboard({
     testimonials,
     pricingPlans,
     contactMessages,
+    analyticsEvents,
     storedPromoIds,
     storedServiceIds,
     storedClientIds,
@@ -91,12 +108,16 @@ export function AdminDashboard({
     deletePricingPlan,
     updateContactStatus,
     deleteContactMessage,
+    deleteAnalyticsEvent,
+    clearAnalyticsEvents,
     seedAllDefaults,
     restoreDefaultServices,
     restoreDefaultPromos,
   } = useAgencyData();
 
   const [activeTab, setActiveTab] = useState<AdminTab>(initialTab);
+  const [analyticsFilter, setAnalyticsFilter] = useState<'all' | 'clicks' | 'views'>('all');
+  const [confirmClearLogs, setConfirmClearLogs] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(
     null,
   );
@@ -655,6 +676,115 @@ export function AdminDashboard({
     }
   };
 
+  const handleClearAnalytics = async () => {
+    setBusy(true);
+    try {
+      await clearAnalyticsEvents();
+      setConfirmClearLogs(false);
+      showToast('success', 'Seluruh riwayat statistik kunjungan & klik berhasil dibersihkan.');
+    } catch {
+      showToast('error', 'Gagal membersihkan riwayat statistik.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const analyticsSummary = useMemo(() => {
+    const pageViews = analyticsEvents.filter((ev) => ev.eventType === 'page_view');
+    const clickEvents = analyticsEvents.filter((ev) => ev.eventType !== 'page_view');
+    const uniqueVisitors = new Set(
+      analyticsEvents.map((ev) => ev.visitorId).filter(Boolean),
+    ).size;
+    const ctrPercent =
+      pageViews.length > 0 ? Math.round((clickEvents.length / pageViews.length) * 100) : 0;
+
+    const clickMap = new Map<string, { title: string; section: string; count: number }>();
+    for (const ev of clickEvents) {
+      const key = ev.itemTitle.trim() || ev.label;
+      const existing = clickMap.get(key);
+      if (existing) {
+        existing.count += 1;
+      } else {
+        clickMap.set(key, {
+          title: key,
+          section: ev.targetSection,
+          count: 1,
+        });
+      }
+    }
+    const topClicked = Array.from(clickMap.values())
+      .sort((a, b) => b.count - a.count)
+      .slice(0, 6);
+
+    const sourceBase = pageViews.length > 0 ? pageViews : analyticsEvents;
+    const deviceCounts = { Desktop: 0, Mobile: 0, Tablet: 0 };
+    const referrerMap = new Map<string, number>();
+
+    for (const ev of sourceBase) {
+      if (ev.deviceType === 'Mobile') deviceCounts.Mobile += 1;
+      else if (ev.deviceType === 'Tablet') deviceCounts.Tablet += 1;
+      else deviceCounts.Desktop += 1;
+
+      const src = ev.referrerSource || 'Akses Langsung';
+      referrerMap.set(src, (referrerMap.get(src) || 0) + 1);
+    }
+
+    const topReferrers = Array.from(referrerMap.entries())
+      .map(([source, count]) => ({ source, count }))
+      .sort((a, b) => b.count - a.count)
+      .slice(0, 5);
+
+    return {
+      totalViews: pageViews.length,
+      totalClicks: clickEvents.length,
+      uniqueVisitors,
+      ctrPercent,
+      topClicked,
+      deviceCounts,
+      topReferrers,
+    };
+  }, [analyticsEvents]);
+
+  const filteredAnalytics = useMemo(() => {
+    if (analyticsFilter === 'clicks') {
+      return analyticsEvents.filter((ev) => ev.eventType !== 'page_view');
+    }
+    if (analyticsFilter === 'views') {
+      return analyticsEvents.filter((ev) => ev.eventType === 'page_view');
+    }
+    return analyticsEvents;
+  }, [analyticsEvents, analyticsFilter]);
+
+  const getEventBadge = (type: AnalyticsEventType) => {
+    switch (type) {
+      case 'promo_click':
+        return {
+          text: 'Klik Promo',
+          cls: 'bg-rose-600/15 text-rose-600 dark:text-rose-300 border-rose-500/30',
+        };
+      case 'service_click':
+        return {
+          text: 'Klik Layanan',
+          cls: 'bg-[#0284C7]/15 text-[#0369A1] dark:text-[#7DD3FC] border-[#0284C7]/30',
+        };
+      case 'pricing_click':
+        return {
+          text: 'Klik Harga',
+          cls: 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30',
+        };
+      case 'whatsapp_click':
+        return {
+          text: 'Klik WhatsApp',
+          cls: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30',
+        };
+      default:
+        return {
+          text: 'Kunjungan',
+          cls: 'bg-slate-500/15 text-[#284B6E] dark:text-[#9FC2E6] border-[#C5DAF0] dark:border-[#1B426A]',
+        };
+    }
+  };
+
   const inputClass =
     'w-full px-3 py-2 rounded-lg border border-[#C5DAF0] dark:border-[#1B426A] bg-[#F3F8FD] dark:bg-[#051324] text-sm text-[#061B31] dark:text-[#F0F7FF] focus:outline-none focus:ring-2 focus:ring-rose-500';
 
@@ -736,6 +866,12 @@ export function AdminDashboard({
   }
 
   const tabs: Array<{ id: AdminTab; label: string; icon: React.ReactNode; count?: number }> = [
+    {
+      id: 'analytics',
+      label: 'Statistik & Klik',
+      icon: <BarChart3 className="w-4 h-4" />,
+      count: analyticsSummary.totalClicks,
+    },
     { id: 'promos', label: 'Promo & Produk', icon: <Sparkles className="w-4 h-4" />, count: promos.length },
     { id: 'pricing', label: 'Daftar Harga', icon: <Tag className="w-4 h-4" />, count: pricingPlans.length },
     { id: 'projects', label: 'Layanan & Jasa', icon: <Layers className="w-4 h-4" />, count: services.length },
@@ -840,6 +976,292 @@ export function AdminDashboard({
             );
           })}
         </div>
+
+        {/* =========================================================
+            TAB: STATISTIK KUNJUNGAN & RIWAYAT KLIK TOMBOL PESAN
+           ========================================================= */}
+        {activeTab === 'analytics' && (
+          <div className="space-y-6">
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <h2 className="font-display text-xl font-bold text-[#061B31] dark:text-[#F0F7FF]">
+                  Statistik Pengunjung &amp; Riwayat Klik Tombol Pesan
+                </h2>
+                <p className="text-xs text-[#284B6E] dark:text-[#B4CEE8] mt-1">
+                  Pantau kunjungan website, perangkat pengunjung, sumber trafik, dan tombol WhatsApp yang paling banyak diklik secara otomatis tanpa mengganggu pengunjung.
+                </p>
+              </div>
+
+              {analyticsEvents.length > 0 && (
+                <div className="flex items-center gap-2">
+                  {confirmClearLogs ? (
+                    <>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => void handleClearAnalytics()}
+                        className="px-3.5 py-2 rounded-xl bg-rose-600 text-white text-xs font-semibold hover:bg-rose-700 disabled:opacity-60 cursor-pointer"
+                      >
+                        {busy ? 'Menghapus...' : 'Ya, Bersihkan Semua'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmClearLogs(false)}
+                        className="px-3.5 py-2 rounded-xl border border-[#C5DAF0] dark:border-[#1B426A] text-xs font-medium cursor-pointer"
+                      >
+                        Batal
+                      </button>
+                    </>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setConfirmClearLogs(true)}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#C5DAF0] dark:border-[#1B426A] text-xs font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      <span>Bersihkan Riwayat</span>
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* 4 KPI Summary Cards */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              <div className="rounded-2xl border border-[#D3E3F3] dark:border-[#183B5E] bg-white dark:bg-[#0A2038] p-5 space-y-2">
+                <div className="flex items-center justify-between text-xs text-[#4B6E91] dark:text-[#7DA4CB]">
+                  <span>Total Kunjungan</span>
+                  <Eye className="w-4 h-4 text-[#0284C7] dark:text-[#38BDF8]" />
+                </div>
+                <p className="font-display font-mono-nums text-3xl font-bold text-[#061B31] dark:text-[#F0F7FF]">
+                  {analyticsSummary.totalViews}
+                </p>
+                <p className="text-[11px] text-[#4B6E91] dark:text-[#7DA4CB]">
+                  Sesi halaman utama tercatat
+                </p>
+              </div>
+
+              <div className="rounded-2xl border border-[#D3E3F3] dark:border-[#183B5E] bg-white dark:bg-[#0A2038] p-5 space-y-2">
+                <div className="flex items-center justify-between text-xs text-[#4B6E91] dark:text-[#7DA4CB]">
+                  <span>Pengunjung Unik</span>
+                  <Users className="w-4 h-4 text-[#0284C7] dark:text-[#38BDF8]" />
+                </div>
+                <p className="font-display font-mono-nums text-3xl font-bold text-[#0284C7] dark:text-[#38BDF8]">
+                  {analyticsSummary.uniqueVisitors}
+                </p>
+                <p className="text-[11px] text-[#4B6E91] dark:text-[#7DA4CB]">
+                  Perangkat/browser berbeda
+                </p>
+              </div>
+
+              <div className="rounded-2xl border border-[#D3E3F3] dark:border-[#183B5E] bg-white dark:bg-[#0A2038] p-5 space-y-2">
+                <div className="flex items-center justify-between text-xs text-[#4B6E91] dark:text-[#7DA4CB]">
+                  <span>Total Klik Tombol Pesan</span>
+                  <MousePointerClick className="w-4 h-4 text-rose-600 dark:text-rose-400" />
+                </div>
+                <p className="font-display font-mono-nums text-3xl font-bold text-rose-600 dark:text-rose-400">
+                  {analyticsSummary.totalClicks}
+                </p>
+                <p className="text-[11px] text-[#4B6E91] dark:text-[#7DA4CB]">
+                  Promo, layanan, harga &amp; WA
+                </p>
+              </div>
+
+              <div className="rounded-2xl border border-[#D3E3F3] dark:border-[#183B5E] bg-white dark:bg-[#0A2038] p-5 space-y-2">
+                <div className="flex items-center justify-between text-xs text-[#4B6E91] dark:text-[#7DA4CB]">
+                  <span>Rasio Klik Pesan (CTR)</span>
+                  <BarChart3 className="w-4 h-4 text-rose-600 dark:text-rose-400" />
+                </div>
+                <p className="font-display font-mono-nums text-3xl font-bold text-[#061B31] dark:text-[#F0F7FF]">
+                  {analyticsSummary.ctrPercent}%
+                </p>
+                <p className="text-[11px] text-[#4B6E91] dark:text-[#7DA4CB]">
+                  Perbandingan klik vs kunjungan
+                </p>
+              </div>
+            </div>
+
+            {/* 2 Breakdown Panels */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+              <div className="lg:col-span-7 rounded-2xl border border-[#D3E3F3] dark:border-[#183B5E] bg-white dark:bg-[#0A2038] p-6 space-y-4">
+                <h3 className="font-display text-base font-bold text-[#061B31] dark:text-[#F0F7FF]">
+                  Produk &amp; Tombol Pesan Paling Banyak Diklik
+                </h3>
+
+                {analyticsSummary.topClicked.length === 0 ? (
+                  <p className="text-xs text-[#4B6E91] dark:text-[#7DA4CB] py-4">
+                    Belum ada klik tombol pesan yang tercatat. Setiap pengunjung mengklik tombol WhatsApp di Promo, Layanan, Daftar Harga, atau Hero, ringkasan akan muncul otomatis di sini.
+                  </p>
+                ) : (
+                  <div className="space-y-3">
+                    {analyticsSummary.topClicked.map((item) => {
+                      const maxCount = analyticsSummary.topClicked[0]?.count || 1;
+                      const pct = Math.max(8, Math.round((item.count / maxCount) * 100));
+                      return (
+                        <div key={`${item.section}-${item.title}`} className="space-y-1.5">
+                          <div className="flex items-center justify-between gap-3 text-xs">
+                            <span className="font-medium text-[#061B31] dark:text-[#F0F7FF] truncate">
+                              {item.title}
+                            </span>
+                            <span className="font-mono-nums font-semibold text-rose-600 dark:text-rose-400 shrink-0">
+                              {item.count} klik
+                            </span>
+                          </div>
+                          <div className="h-2 rounded-full bg-[#E6F0FA] dark:bg-[#051324] overflow-hidden">
+                            <div
+                              className="h-full rounded-full bg-rose-600 transition-all duration-300"
+                              style={{ width: `${pct}%` }}
+                            />
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              <div className="lg:col-span-5 rounded-2xl border border-[#D3E3F3] dark:border-[#183B5E] bg-white dark:bg-[#0A2038] p-6 space-y-5">
+                <div>
+                  <h3 className="font-display text-base font-bold text-[#061B31] dark:text-[#F0F7FF] mb-3">
+                    Perangkat Pengunjung
+                  </h3>
+                  <div className="grid grid-cols-3 gap-2.5">
+                    <div className="rounded-xl border border-[#E6F0FA] dark:border-[#163659] bg-[#F3F8FD] dark:bg-[#051324] p-3 text-center">
+                      <Smartphone className="w-4 h-4 mx-auto text-rose-600 dark:text-rose-400 mb-1" />
+                      <p className="font-mono-nums text-lg font-bold text-[#061B31] dark:text-[#F0F7FF]">
+                        {analyticsSummary.deviceCounts.Mobile}
+                      </p>
+                      <p className="text-[11px] text-[#4B6E91] dark:text-[#7DA4CB]">Mobile</p>
+                    </div>
+                    <div className="rounded-xl border border-[#E6F0FA] dark:border-[#163659] bg-[#F3F8FD] dark:bg-[#051324] p-3 text-center">
+                      <Monitor className="w-4 h-4 mx-auto text-[#0284C7] dark:text-[#38BDF8] mb-1" />
+                      <p className="font-mono-nums text-lg font-bold text-[#061B31] dark:text-[#F0F7FF]">
+                        {analyticsSummary.deviceCounts.Desktop}
+                      </p>
+                      <p className="text-[11px] text-[#4B6E91] dark:text-[#7DA4CB]">Desktop</p>
+                    </div>
+                    <div className="rounded-xl border border-[#E6F0FA] dark:border-[#163659] bg-[#F3F8FD] dark:bg-[#051324] p-3 text-center">
+                      <Tablet className="w-4 h-4 mx-auto text-[#0284C7] dark:text-[#38BDF8] mb-1" />
+                      <p className="font-mono-nums text-lg font-bold text-[#061B31] dark:text-[#F0F7FF]">
+                        {analyticsSummary.deviceCounts.Tablet}
+                      </p>
+                      <p className="text-[11px] text-[#4B6E91] dark:text-[#7DA4CB]">Tablet</p>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="pt-4 border-t border-[#E6F0FA] dark:border-[#163659]">
+                  <h4 className="text-xs font-semibold text-[#061B31] dark:text-[#F0F7FF] mb-2.5">
+                    Sumber Trafik Teratas
+                  </h4>
+                  {analyticsSummary.topReferrers.length === 0 ? (
+                    <p className="text-xs text-[#4B6E91] dark:text-[#7DA4CB]">
+                      Belum ada data sumber kunjungan.
+                    </p>
+                  ) : (
+                    <div className="space-y-2">
+                      {analyticsSummary.topReferrers.map((ref) => (
+                        <div
+                          key={ref.source}
+                          className="flex items-center justify-between text-xs py-1"
+                        >
+                          <span className="inline-flex items-center gap-2 text-[#284B6E] dark:text-[#B4CEE8] truncate">
+                            <Globe className="w-3.5 h-3.5 text-[#0284C7] dark:text-[#38BDF8] shrink-0" />
+                            <span className="truncate">{ref.source}</span>
+                          </span>
+                          <span className="font-mono-nums font-semibold text-[#061B31] dark:text-[#F0F7FF]">
+                            {ref.count}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* Filterable Activity Timeline */}
+            <div className="rounded-2xl border border-[#D3E3F3] dark:border-[#183B5E] bg-white dark:bg-[#0A2038] p-6 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <h3 className="font-display text-base font-bold text-[#061B31] dark:text-[#F0F7FF]">
+                  Riwayat Aktivitas Terbaru ({filteredAnalytics.length})
+                </h3>
+
+                <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-[#E6F0FA] dark:bg-[#051324] border border-[#C5DAF0] dark:border-[#1B426A]">
+                  {(
+                    [
+                      { id: 'all', label: 'Semua' },
+                      { id: 'clicks', label: 'Klik Tombol Pesan' },
+                      { id: 'views', label: 'Kunjungan' },
+                    ] as const
+                  ).map((f) => (
+                    <button
+                      key={f.id}
+                      type="button"
+                      onClick={() => setAnalyticsFilter(f.id)}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+                        analyticsFilter === f.id
+                          ? 'bg-rose-600 text-white'
+                          : 'text-[#284B6E] dark:text-[#9FC2E6] hover:text-[#061B31] dark:hover:text-[#F0F7FF]'
+                      }`}
+                    >
+                      {f.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {filteredAnalytics.length === 0 ? (
+                <div className="py-10 text-center text-xs text-[#4B6E91] dark:text-[#7DA4CB]">
+                  Belum ada aktivitas tercatat pada filter ini.
+                </div>
+              ) : (
+                <div className="divide-y divide-[#E6F0FA] dark:divide-[#163659]">
+                  {filteredAnalytics.map((ev) => {
+                    const badge = getEventBadge(ev.eventType);
+                    return (
+                      <div
+                        key={ev.id}
+                        className="py-3 flex flex-wrap items-center justify-between gap-3"
+                      >
+                        <div className="flex flex-wrap items-center gap-3 min-w-0">
+                          <span
+                            className={`px-2.5 py-1 rounded-md border text-[11px] font-semibold shrink-0 ${badge.cls}`}
+                          >
+                            {badge.text}
+                          </span>
+                          <div className="min-w-0">
+                            <p className="text-xs sm:text-sm font-semibold text-[#061B31] dark:text-[#F0F7FF] truncate">
+                              {ev.label}
+                            </p>
+                            <p className="text-[11px] text-[#4B6E91] dark:text-[#7DA4CB]">
+                              {ev.deviceType} · {ev.referrerSource} · ID Pengunjung{' '}
+                              <span className="font-mono-nums">{ev.visitorId.slice(0, 12)}</span>
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-3 shrink-0">
+                          <span className="font-mono-nums text-[11px] text-[#4B6E91] dark:text-[#7DA4CB]">
+                            {formatAnalyticsTimestamp(ev.createdAt)}
+                          </span>
+                          <button
+                            type="button"
+                            aria-label="Hapus catatan aktivitas"
+                            onClick={() => void deleteAnalyticsEvent(ev.id)}
+                            className="p-1.5 rounded-lg text-[#4B6E91] dark:text-[#7DA4CB] hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
 
         {/* =========================================================
             TAB 0: PROMO PRODUK TERBARU & UNGGULAN

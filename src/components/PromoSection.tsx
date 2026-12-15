@@ -10,7 +10,7 @@ import {
 } from 'lucide-react';
 import { HERO_STUDIO_IMAGE } from '../data/defaultData';
 import { buildWhatsappUrl, formatPromoOrderMessage } from '../lib/whatsapp';
-import { PromoItem } from '../types';
+import { AnalyticsEventType, AnalyticsSection, PromoItem } from '../types';
 
 interface PromoSectionProps {
   promos: PromoItem[];
@@ -18,6 +18,12 @@ interface PromoSectionProps {
   whatsappNumber: string;
   isAdmin?: boolean;
   onOpenAdminPromos?: () => void;
+  onTrackClick?: (params: {
+    eventType: AnalyticsEventType;
+    targetSection: AnalyticsSection;
+    label: string;
+    itemTitle?: string;
+  }) => void;
 }
 
 export function PromoSection({
@@ -26,6 +32,7 @@ export function PromoSection({
   whatsappNumber,
   isAdmin = false,
   onOpenAdminPromos,
+  onTrackClick,
 }: PromoSectionProps) {
   const activePromos = useMemo(() => {
     const visible = promos.filter((p) => p.isActive);
@@ -260,6 +267,14 @@ export function PromoSection({
                     href={waUrl}
                     target="_blank"
                     rel="noopener noreferrer"
+                    onClick={() =>
+                      onTrackClick?.({
+                        eventType: 'promo_click',
+                        targetSection: 'promo',
+                        label: `Promo: ${currentPromo.title}`,
+                        itemTitle: currentPromo.title,
+                      })
+                    }
                     className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl bg-rose-600 text-white text-sm font-semibold hover:bg-rose-700 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500"
                   >
                     <MessageCircle className="w-4 h-4" />

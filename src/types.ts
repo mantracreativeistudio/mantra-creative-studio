@@ -130,3 +130,33 @@ export interface PromoItem {
   createdAt?: unknown;
   updatedAt?: unknown;
 }
+
+export type AnalyticsEventType =
+  | 'page_view'
+  | 'promo_click'
+  | 'service_click'
+  | 'pricing_click'
+  | 'whatsapp_click';
+
+export type AnalyticsSection =
+  | 'website'
+  | 'hero'
+  | 'promo'
+  | 'layanan'
+  | 'harga'
+  | 'kontak'
+  | 'footer';
+
+export type AnalyticsDeviceType = 'Desktop' | 'Mobile' | 'Tablet';
+
+export interface AnalyticsEvent {
+  id: string;
+  eventType: AnalyticsEventType;
+  targetSection: AnalyticsSection;
+  label: string;
+  itemTitle: string;
+  deviceType: AnalyticsDeviceType;
+  referrerSource: string;
+  visitorId: string;
+  createdAt?: unknown;
+}

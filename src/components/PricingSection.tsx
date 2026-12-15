@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Check, MessageCircle, SlidersHorizontal, X } from 'lucide-react';
-import { PricingPlan } from '../types';
+import { AnalyticsEventType, AnalyticsSection, PricingPlan } from '../types';
 import { buildWhatsappUrl, formatPricingOrderMessage } from '../lib/whatsapp';
 
 interface PricingSectionProps {
@@ -10,6 +10,12 @@ interface PricingSectionProps {
   whatsappNumber: string;
   isAdmin: boolean;
   onOpenAdminPricing: () => void;
+  onTrackClick?: (params: {
+    eventType: AnalyticsEventType;
+    targetSection: AnalyticsSection;
+    label: string;
+    itemTitle?: string;
+  }) => void;
 }
 
 export function PricingSection({
@@ -18,6 +24,7 @@ export function PricingSection({
   whatsappNumber,
   isAdmin,
   onOpenAdminPricing,
+  onTrackClick,
 }: PricingSectionProps) {
   const [selectedPlan, setSelectedPlan] = useState<PricingPlan | null>(null);
   const [customerName, setCustomerName] = useState('');
@@ -177,6 +184,14 @@ export function PricingSection({
                       href={instantWaUrl}
                       target="_blank"
                       rel="noopener noreferrer"
+                      onClick={() =>
+                        onTrackClick?.({
+                          eventType: 'pricing_click',
+                          targetSection: 'harga',
+                          label: `Harga: ${plan.name} (Langsung)`,
+                          itemTitle: plan.name,
+                        })
+                      }
                       className="block text-center text-xs font-medium text-[#4B6E91] dark:text-[#7DA4CB] hover:text-rose-600 dark:hover:text-rose-400 transition-colors py-1"
                     >
                       Kirim pesan cepat langsung tanpa isi catatan
@@ -313,7 +328,15 @@ export function PricingSection({
                   href={modalWhatsappUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  onClick={() => setSelectedPlan(null)}
+                  onClick={() => {
+                    onTrackClick?.({
+                      eventType: 'pricing_click',
+                      targetSection: 'harga',
+                      label: `Harga: ${selectedPlan.name}`,
+                      itemTitle: selectedPlan.name,
+                    });
+                    setSelectedPlan(null);
+                  }}
                   className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-rose-600 text-white text-sm font-semibold hover:bg-rose-700 transition-colors whitespace-nowrap shrink-0"
                 >
                   <MessageCircle className="w-4 h-4" />

@@ -77,6 +77,12 @@ export const LIMITS = {
     imageUrlMax: 500,
     ctaLabel: { min: 2, max: 40 },
   },
+  analyticsEvent: {
+    label: { min: 2, max: 120 },
+    itemTitleMax: 100,
+    referrerSource: { min: 1, max: 80 },
+    visitorId: { min: 4, max: 64 },
+  },
 } as const;
 
 export function clampString(value: string, max: number): string {

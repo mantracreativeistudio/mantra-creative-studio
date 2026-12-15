@@ -13,6 +13,17 @@ import { PricingSection } from './components/PricingSection';
 import { ContactSection } from './components/ContactSection';
 import { Footer } from './components/Footer';
 import { AdminDashboard } from './components/AdminDashboard';
+import { hasLoggedSessionVisit, markSessionVisitLogged } from './lib/analytics';
+import { AnalyticsEventType, AnalyticsSection } from './types';
+
+type AdminTab =
+  | 'analytics'
+  | 'promos'
+  | 'pricing'
+  | 'projects'
+  | 'clients'
+  | 'testimonials'
+  | 'settings';
 
 function hasOwnerAdminTrigger(): boolean {
   if (typeof window === 'undefined') return false;
@@ -35,8 +46,10 @@ function AgencyShell() {
     clients,
     testimonials,
     pricingPlans,
+    authReady,
     isAdmin,
     submitContactMessage,
+    trackAnalyticsEvent,
   } = useAgencyData();
 
   const [isDark, setIsDark] = useState<boolean>(() => {
@@ -51,9 +64,7 @@ function AgencyShell() {
   const [activeView, setActiveView] = useState<'portfolio' | 'admin'>(() =>
     hasOwnerAdminTrigger() ? 'admin' : 'portfolio',
   );
-  const [adminInitialTab, setAdminInitialTab] = useState<
-    'promos' | 'pricing' | 'projects' | 'clients' | 'testimonials' | 'settings'
-  >('pricing');
+  const [adminInitialTab, setAdminInitialTab] = useState<AdminTab>('analytics');
 
   const showAdminControls = isAdmin || ownerUrlActive;
 
@@ -84,7 +95,28 @@ function AgencyShell() {
     }
   }, [isDark]);
 
+  useEffect(() => {
+    if (!authReady || activeView !== 'portfolio') return;
+    if (hasLoggedSessionVisit()) return;
+    markSessionVisitLogged();
+    void trackAnalyticsEvent({
+      eventType: 'page_view',
+      targetSection: 'website',
+      label: 'Kunjungan Halaman Utama',
+      itemTitle: settings.agencyName || 'Mantra Creative Digital',
+    });
+  }, [authReady, activeView, settings.agencyName, trackAnalyticsEvent]);
+
   const toggleTheme = () => setIsDark((prev) => !prev);
+
+  const handleTrackClick = (params: {
+    eventType: AnalyticsEventType;
+    targetSection: AnalyticsSection;
+    label: string;
+    itemTitle?: string;
+  }) => {
+    void trackAnalyticsEvent(params);
+  };
 
   const handleNavigateSection = (sectionId: string) => {
     if (activeView !== 'portfolio') {
@@ -97,9 +129,7 @@ function AgencyShell() {
     }
   };
 
-  const openAdmin = (
-    tab: 'promos' | 'pricing' | 'projects' | 'clients' | 'testimonials' | 'settings' = 'pricing',
-  ) => {
+  const openAdmin = (tab: AdminTab = 'analytics') => {
     setAdminInitialTab(tab);
     setActiveView('admin');
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -122,7 +152,7 @@ function AgencyShell() {
         activeView={activeView}
         showAdminControls={showAdminControls}
         onNavigateSection={handleNavigateSection}
-        onOpenAdmin={() => openAdmin('pricing')}
+        onOpenAdmin={() => openAdmin('analytics')}
         onBackToPortfolio={handleBackToPortfolio}
       />
 
@@ -142,7 +172,8 @@ function AgencyShell() {
             onToggleTheme={toggleTheme}
             onExploreProjects={() => handleNavigateSection('layanan')}
             onOpenPricing={() => handleNavigateSection('harga')}
-            onOpenAdmin={() => openAdmin('pricing')}
+            onOpenAdmin={() => openAdmin('analytics')}
+            onTrackClick={handleTrackClick}
           />
 
           <PromoSection
@@ -151,12 +182,14 @@ function AgencyShell() {
             whatsappNumber={settings.whatsappNumber}
             isAdmin={isAdmin}
             onOpenAdminPromos={() => openAdmin('promos')}
+            onTrackClick={handleTrackClick}
           />
 
           <ServicesMenuSection
             services={services}
             agencyName={settings.agencyName}
             whatsappNumber={settings.whatsappNumber}
+            onTrackClick={handleTrackClick}
           />
 
           <PricingSection
@@ -165,6 +198,7 @@ function AgencyShell() {
             whatsappNumber={settings.whatsappNumber}
             isAdmin={isAdmin}
             onOpenAdminPricing={() => openAdmin('pricing')}
+            onTrackClick={handleTrackClick}
           />
 
           <ClientPortfolioSection clients={clients} />
@@ -176,6 +210,7 @@ function AgencyShell() {
             plans={pricingPlans}
             services={services}
             onSubmitMessage={submitContactMessage}
+            onTrackClick={handleTrackClick}
           />
 
           <Footer
@@ -184,7 +219,8 @@ function AgencyShell() {
             showAdminControls={showAdminControls}
             onToggleTheme={toggleTheme}
             onNavigateSection={handleNavigateSection}
-            onOpenAdmin={() => openAdmin('pricing')}
+            onOpenAdmin={() => openAdmin('analytics')}
+            onTrackClick={handleTrackClick}
           />
 
           {/* Compact floating theme switch accessible at any scroll depth */}

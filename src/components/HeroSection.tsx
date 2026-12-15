@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { motion } from 'motion/react';
 import { ArrowUpRight, Moon, Sun, MessageCircle, SlidersHorizontal } from 'lucide-react';
 import { HERO_STUDIO_IMAGE } from '../data/defaultData';
-import { SiteSettings } from '../types';
+import { AnalyticsEventType, AnalyticsSection, SiteSettings } from '../types';
 import { buildWhatsappUrl } from '../lib/whatsapp';
 
 interface HeroSectionProps {
@@ -13,6 +13,12 @@ interface HeroSectionProps {
   onExploreProjects: () => void;
   onOpenPricing: () => void;
   onOpenAdmin: () => void;
+  onTrackClick?: (params: {
+    eventType: AnalyticsEventType;
+    targetSection: AnalyticsSection;
+    label: string;
+    itemTitle?: string;
+  }) => void;
 }
 
 export function HeroSection({
@@ -23,6 +29,7 @@ export function HeroSection({
   onExploreProjects,
   onOpenPricing,
   onOpenAdmin,
+  onTrackClick,
 }: HeroSectionProps) {
   const [imgError, setImgError] = useState(false);
 
@@ -112,6 +119,14 @@ export function HeroSection({
                 href={directWaUrl}
                 target="_blank"
                 rel="noopener noreferrer"
+                onClick={() =>
+                  onTrackClick?.({
+                    eventType: 'whatsapp_click',
+                    targetSection: 'hero',
+                    label: 'Hero: Pesan via WhatsApp',
+                    itemTitle: 'Konsultasi Umum',
+                  })
+                }
                 className="inline-flex items-center gap-2.5 px-6 py-3.5 rounded-xl bg-rose-600 text-white text-sm font-semibold hover:bg-rose-700 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500"
               >
                 <MessageCircle className="w-4 h-4" />

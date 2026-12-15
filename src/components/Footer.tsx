@@ -1,6 +1,6 @@
 import React from 'react';
 import { Moon, Sun } from 'lucide-react';
-import { SiteSettings } from '../types';
+import { AnalyticsEventType, AnalyticsSection, SiteSettings } from '../types';
 import { buildWhatsappUrl } from '../lib/whatsapp';
 
 interface FooterProps {
@@ -10,6 +10,12 @@ interface FooterProps {
   onToggleTheme: () => void;
   onNavigateSection: (sectionId: string) => void;
   onOpenAdmin: () => void;
+  onTrackClick?: (params: {
+    eventType: AnalyticsEventType;
+    targetSection: AnalyticsSection;
+    label: string;
+    itemTitle?: string;
+  }) => void;
 }
 
 export function Footer({
@@ -19,6 +25,7 @@ export function Footer({
   onToggleTheme,
   onNavigateSection,
   onOpenAdmin,
+  onTrackClick,
 }: FooterProps) {
   return (
     <footer className="py-12 bg-[#EAF2FA] dark:bg-[#04101E] text-[#284B6E] dark:text-[#9FC2E6] border-t border-[#D3E3F3] dark:border-[#183B5E]">
@@ -94,6 +101,14 @@ export function Footer({
               )}
               target="_blank"
               rel="noopener noreferrer"
+              onClick={() =>
+                onTrackClick?.({
+                  eventType: 'whatsapp_click',
+                  targetSection: 'footer',
+                  label: 'Footer: WhatsApp Langsung',
+                  itemTitle: 'Footer',
+                })
+              }
               className="hover:text-rose-600 dark:hover:text-rose-400 transition-colors"
             >
               WhatsApp: +{settings.whatsappNumber}

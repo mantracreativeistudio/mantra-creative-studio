@@ -255,6 +255,28 @@ service cloud.firestore {
       data.updatedAt is timestamp;
     }
 
+    function isValidAnalyticsEvent(data) {
+      return data.keys().hasAll([
+        'eventType', 'targetSection', 'label', 'itemTitle',
+        'deviceType', 'referrerSource', 'visitorId', 'createdAt'
+      ]) &&
+      data.keys().hasOnly([
+        'eventType', 'targetSection', 'label', 'itemTitle',
+        'deviceType', 'referrerSource', 'visitorId', 'createdAt'
+      ]) &&
+      isStringBounded(data.eventType, 2, 30) &&
+      data.eventType in ['page_view', 'promo_click', 'service_click', 'pricing_click', 'whatsapp_click'] &&
+      isStringBounded(data.targetSection, 2, 30) &&
+      data.targetSection in ['website', 'hero', 'promo', 'layanan', 'harga', 'kontak', 'footer'] &&
+      isStringBounded(data.label, 2, 120) &&
+      isStringBounded(data.itemTitle, 0, 100) &&
+      isStringBounded(data.deviceType, 2, 20) &&
+      data.deviceType in ['Desktop', 'Mobile', 'Tablet'] &&
+      isStringBounded(data.referrerSource, 1, 80) &&
+      isStringBounded(data.visitorId, 4, 64) &&
+      data.createdAt is timestamp;
+    }
+
     // =========================================================
     // Collection Match Blocks
     // =========================================================
@@ -384,6 +406,15 @@ service cloud.firestore {
           'isActive', 'isHighlighted', 'orderIndex', 'updatedAt'
         ]);
       allow delete: if isValidId(promoId) && isAdmin();
+    }
+
+    match /analyticsEvents/{eventId} {
+      allow get: if isValidId(eventId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(eventId) && isValidAnalyticsEvent(incoming()) &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(eventId) && isAdmin();
     }
   }
 }

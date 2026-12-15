@@ -10,13 +10,19 @@ import {
   Share2,
   X,
 } from 'lucide-react';
-import { ServiceIconKey, ServiceItem } from '../types';
+import { AnalyticsEventType, AnalyticsSection, ServiceIconKey, ServiceItem } from '../types';
 import { buildWhatsappUrl, formatServiceOrderMessage } from '../lib/whatsapp';
 
 interface ServicesMenuSectionProps {
   services: ServiceItem[];
   agencyName: string;
   whatsappNumber: string;
+  onTrackClick?: (params: {
+    eventType: AnalyticsEventType;
+    targetSection: AnalyticsSection;
+    label: string;
+    itemTitle?: string;
+  }) => void;
 }
 
 function ServiceIcon({ iconKey, className }: { iconKey: ServiceIconKey; className?: string }) {
@@ -38,6 +44,7 @@ export function ServicesMenuSection({
   services,
   agencyName,
   whatsappNumber,
+  onTrackClick,
 }: ServicesMenuSectionProps) {
   const categories = useMemo(() => {
     const unique = Array.from(new Set(services.map((s) => s.category).filter(Boolean)));
@@ -206,6 +213,14 @@ export function ServicesMenuSection({
                       href={quickWaUrl}
                       target="_blank"
                       rel="noopener noreferrer"
+                      onClick={() =>
+                        onTrackClick?.({
+                          eventType: 'service_click',
+                          targetSection: 'layanan',
+                          label: `Layanan: ${service.title} (Langsung)`,
+                          itemTitle: service.title,
+                        })
+                      }
                       className="inline-flex items-center gap-1.5 text-xs md:text-sm font-semibold text-[#0284C7] dark:text-[#38BDF8] hover:underline whitespace-nowrap shrink-0"
                     >
                       <MessageCircle className="w-4 h-4" />
@@ -307,7 +322,15 @@ export function ServicesMenuSection({
                   href={buildWhatsappUrl(whatsappNumber, formattedOrderMessage)}
                   target="_blank"
                   rel="noopener noreferrer"
-                  onClick={() => setSelectedService(null)}
+                  onClick={() => {
+                    onTrackClick?.({
+                      eventType: 'service_click',
+                      targetSection: 'layanan',
+                      label: `Layanan: ${selectedService.title}`,
+                      itemTitle: selectedService.title,
+                    });
+                    setSelectedService(null);
+                  }}
                   className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-rose-600 text-white text-sm font-semibold hover:bg-rose-700 transition-colors whitespace-nowrap shrink-0"
                 >
                   <MessageCircle className="w-4 h-4" />
