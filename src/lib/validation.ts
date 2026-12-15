@@ -66,6 +66,17 @@ export const LIMITS = {
     subServiceItemMax: 80,
     imageUrlMax: 500,
   },
+  promo: {
+    title: { min: 2, max: 100 },
+    badgeText: { min: 2, max: 40 },
+    tagline: { min: 4, max: 140 },
+    description: { min: 10, max: 500 },
+    promoPrice: { min: 2, max: 50 },
+    originalPriceMax: 50,
+    validUntilMax: 60,
+    imageUrlMax: 500,
+    ctaLabel: { min: 2, max: 40 },
+  },
 } as const;
 
 export function clampString(value: string, max: number): string {

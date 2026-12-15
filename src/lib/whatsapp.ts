@@ -1,4 +1,4 @@
-import { PricingPlan, ProjectItem, ServiceItem } from '../types';
+import { PricingPlan, ProjectItem, PromoItem, ServiceItem } from '../types';
 import { normalizeWhatsappDigits } from './validation';
 
 export function buildWhatsappUrl(phone: string, message: string): string {
@@ -67,6 +67,21 @@ export function formatServiceOrderMessage(
   return `Halo tim ${agencyName}, saya tertarik memesan layanan *${service.title}* (${service.priceEstimate}).${chosenBlock}${notesBlock}
 
 Mohon informasi langkah selanjutnya & estimasi pengerjaannya. Terima kasih!`;
+}
+
+export function formatPromoOrderMessage(
+  promo: PromoItem,
+  agencyName: string,
+  notes?: string,
+): string {
+  const priceLine = promo.originalPrice.trim()
+    ? `${promo.promoPrice} (dari harga normal ${promo.originalPrice})`
+    : promo.promoPrice;
+  const notesBlock = notes?.trim() ? `\n\nCatatan Kebutuhan:\n${notes.trim()}` : '';
+
+  return `Halo tim ${agencyName}, saya tertarik mengambil penawaran *${promo.title}* (${promo.badgeText}) dengan harga promo *${priceLine}*.${notesBlock}
+
+Mohon info ketersediaan slot dan langkah pemesanannya. Terima kasih!`;
 }
 
 export function formatContactLeadMessage(params: {

@@ -228,6 +228,33 @@ service cloud.firestore {
       data.updatedAt is timestamp;
     }
 
+    function isValidPromo(data) {
+      return data.keys().hasAll([
+        'title', 'badgeText', 'tagline', 'description', 'promoPrice',
+        'originalPrice', 'validUntil', 'imageUrl', 'ctaLabel',
+        'isActive', 'isHighlighted', 'orderIndex', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'title', 'badgeText', 'tagline', 'description', 'promoPrice',
+        'originalPrice', 'validUntil', 'imageUrl', 'ctaLabel',
+        'isActive', 'isHighlighted', 'orderIndex', 'createdAt', 'updatedAt'
+      ]) &&
+      isStringBounded(data.title, 2, 100) &&
+      isStringBounded(data.badgeText, 2, 40) &&
+      isStringBounded(data.tagline, 4, 140) &&
+      isStringBounded(data.description, 10, 500) &&
+      isStringBounded(data.promoPrice, 2, 50) &&
+      isStringBounded(data.originalPrice, 0, 50) &&
+      isStringBounded(data.validUntil, 0, 60) &&
+      isStringBounded(data.imageUrl, 0, 500) &&
+      isStringBounded(data.ctaLabel, 2, 40) &&
+      data.isActive is bool &&
+      data.isHighlighted is bool &&
+      data.orderIndex is number &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
     // =========================================================
     // Collection Match Blocks
     // =========================================================
@@ -341,6 +368,22 @@ service cloud.firestore {
           'subServices', 'iconKey', 'imageUrl', 'featured', 'orderIndex', 'updatedAt'
         ]);
       allow delete: if isValidId(serviceId) && isAdmin();
+    }
+
+    match /promos/{promoId} {
+      allow get: if isValidId(promoId);
+      allow list: if true;
+      allow create: if isValidId(promoId) && isValidPromo(incoming()) && isAdmin() &&
+        incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidId(promoId) && isValidPromo(incoming()) && isAdmin() &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'badgeText', 'tagline', 'description', 'promoPrice',
+          'originalPrice', 'validUntil', 'imageUrl', 'ctaLabel',
+          'isActive', 'isHighlighted', 'orderIndex', 'updatedAt'
+        ]);
+      allow delete: if isValidId(promoId) && isAdmin();
     }
   }
 }

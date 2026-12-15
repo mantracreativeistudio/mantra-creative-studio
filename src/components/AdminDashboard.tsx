@@ -3,6 +3,7 @@ import {
   ArrowLeft,
   Check,
   Database,
+  Image as ImageIcon,
   Inbox,
   Layers,
   LogIn,
@@ -14,6 +15,7 @@ import {
   RotateCcw,
   Settings,
   ShieldAlert,
+  Sparkles,
   Sun,
   Tag,
   Trash2,
@@ -22,7 +24,12 @@ import {
 } from 'lucide-react';
 import { useAgencyData } from '../context/AgencyDataContext';
 import { StudioLogoMark } from './Navbar';
-import { DEFAULT_SERVICES, PRESET_PROJECT_IMAGES } from '../data/defaultData';
+import {
+  DEFAULT_PROMOS,
+  DEFAULT_SERVICES,
+  PRESET_PROJECT_IMAGES,
+  PRESET_PROMO_IMAGES,
+} from '../data/defaultData';
 import { PRIMARY_ADMIN_EMAIL } from '../firebase';
 import { LIMITS, normalizeWhatsappDigits } from '../lib/validation';
 import { buildWhatsappUrl } from '../lib/whatsapp';
@@ -31,12 +38,13 @@ import {
   ClientLogoStyle,
   ContactStatus,
   PricingPlan,
+  PromoItem,
   ServiceIconKey,
   ServiceItem,
   TestimonialItem,
 } from '../types';
 
-type AdminTab = 'pricing' | 'projects' | 'clients' | 'testimonials' | 'settings';
+type AdminTab = 'promos' | 'pricing' | 'projects' | 'clients' | 'testimonials' | 'settings';
 
 interface AdminDashboardProps {
   initialTab?: AdminTab;
@@ -53,11 +61,13 @@ export function AdminDashboard({
 }: AdminDashboardProps) {
   const {
     settings,
+    promos,
     services,
     clients,
     testimonials,
     pricingPlans,
     contactMessages,
+    storedPromoIds,
     storedServiceIds,
     storedClientIds,
     storedTestimonialIds,
@@ -69,6 +79,8 @@ export function AdminDashboard({
     signInAdmin,
     signOutAdmin,
     saveSiteSettings,
+    savePromo,
+    deletePromo,
     saveService,
     deleteService,
     saveClient,
@@ -81,6 +93,7 @@ export function AdminDashboard({
     deleteContactMessage,
     seedAllDefaults,
     restoreDefaultServices,
+    restoreDefaultPromos,
   } = useAgencyData();
 
   const [activeTab, setActiveTab] = useState<AdminTab>(initialTab);
@@ -313,8 +326,67 @@ export function AdminDashboard({
     }
   };
 
+  // =========================================================
+  // Promo & Produk Unggulan Editor State
+  // =========================================================
+  const [editingPromo, setEditingPromo] = useState<{
+    id: string;
+    isNew: boolean;
+    title: string;
+    badgeText: string;
+    tagline: string;
+    description: string;
+    promoPrice: string;
+    originalPrice: string;
+    validUntil: string;
+    imageUrl: string;
+    ctaLabel: string;
+    isActive: boolean;
+    isHighlighted: boolean;
+    orderIndex: number;
+  } | null>(null);
+
+  const openPromoEditor = (promo?: PromoItem) => {
+    if (promo) {
+      setEditingPromo({
+        id: promo.id,
+        isNew: false,
+        title: promo.title,
+        badgeText: promo.badgeText,
+        tagline: promo.tagline,
+        description: promo.description,
+        promoPrice: promo.promoPrice,
+        originalPrice: promo.originalPrice,
+        validUntil: promo.validUntil,
+        imageUrl: promo.imageUrl,
+        ctaLabel: promo.ctaLabel,
+        isActive: promo.isActive,
+        isHighlighted: promo.isHighlighted,
+        orderIndex: promo.orderIndex,
+      });
+    } else {
+      setEditingPromo({
+        id: '',
+        isNew: true,
+        title: '',
+        badgeText: 'Promo Terbaru',
+        tagline: '',
+        description: '',
+        promoPrice: 'Rp 950.000',
+        originalPrice: 'Rp 1.500.000',
+        validUntil: 'Berlaku hingga akhir bulan ini',
+        imageUrl: PRESET_PROMO_IMAGES[0].url,
+        ctaLabel: 'Ambil Promo via WhatsApp',
+        isActive: true,
+        isHighlighted: promos.length === 0,
+        orderIndex: promos.length + 1,
+      });
+    }
+  };
+
   const needsInitialSeed =
     !hasStoredSettings ||
+    storedPromoIds.size === 0 ||
     storedServiceIds.size === 0 ||
     storedClientIds.size === 0 ||
     storedTestimonialIds.size === 0 ||
@@ -322,6 +394,10 @@ export function AdminDashboard({
 
   const hasMissingDefaultServices = DEFAULT_SERVICES.some(
     (item) => !storedServiceIds.has(item.id),
+  );
+
+  const hasMissingDefaultPromos = DEFAULT_PROMOS.some(
+    (item) => !storedPromoIds.has(item.id),
   );
 
   // =========================================================
@@ -492,6 +568,57 @@ export function AdminDashboard({
     }
   };
 
+  const handleSavePromo = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingPromo) return;
+    if (
+      editingPromo.title.trim().length < 2 ||
+      editingPromo.tagline.trim().length < 4 ||
+      editingPromo.description.trim().length < 10 ||
+      editingPromo.promoPrice.trim().length < 2
+    ) {
+      showToast(
+        'error',
+        'Judul promo, tagline, harga promo, dan deskripsi (min. 10 karakter) wajib diisi.',
+      );
+      return;
+    }
+    if (editingPromo.imageUrl.trim().toLowerCase().startsWith('data:')) {
+      showToast(
+        'error',
+        'Gunakan tautan URL gambar (https://...) atau pilih gambar studio, bukan base64.',
+      );
+      return;
+    }
+    setBusy(true);
+    try {
+      await savePromo(
+        {
+          id: editingPromo.id,
+          title: editingPromo.title,
+          badgeText: editingPromo.badgeText || 'Promo Terbaru',
+          tagline: editingPromo.tagline,
+          description: editingPromo.description,
+          promoPrice: editingPromo.promoPrice,
+          originalPrice: editingPromo.originalPrice,
+          validUntil: editingPromo.validUntil,
+          imageUrl: editingPromo.imageUrl,
+          ctaLabel: editingPromo.ctaLabel || 'Ambil Promo via WhatsApp',
+          isActive: editingPromo.isActive,
+          isHighlighted: editingPromo.isHighlighted,
+          orderIndex: editingPromo.orderIndex,
+        },
+        editingPromo.isNew,
+      );
+      setEditingPromo(null);
+      showToast('success', 'Promo & gambar produk unggulan berhasil disimpan secara real-time.');
+    } catch {
+      showToast('error', 'Gagal menyimpan data promo.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const handleSeedDefaults = async () => {
     setBusy(true);
     try {
@@ -511,6 +638,18 @@ export function AdminDashboard({
       showToast('success', 'Menu layanan & jasa bawaan (4 layanan) berhasil dipulihkan.');
     } catch {
       showToast('error', 'Gagal memulihkan menu layanan bawaan.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleRestoreDefaultPromos = async () => {
+    setBusy(true);
+    try {
+      await restoreDefaultPromos();
+      showToast('success', 'Promo produk bawaan berhasil dipulihkan.');
+    } catch {
+      showToast('error', 'Gagal memulihkan promo bawaan.');
     } finally {
       setBusy(false);
     }
@@ -597,6 +736,7 @@ export function AdminDashboard({
   }
 
   const tabs: Array<{ id: AdminTab; label: string; icon: React.ReactNode; count?: number }> = [
+    { id: 'promos', label: 'Promo & Produk', icon: <Sparkles className="w-4 h-4" />, count: promos.length },
     { id: 'pricing', label: 'Daftar Harga', icon: <Tag className="w-4 h-4" />, count: pricingPlans.length },
     { id: 'projects', label: 'Layanan & Jasa', icon: <Layers className="w-4 h-4" />, count: services.length },
     { id: 'clients', label: 'Portofolio Klien', icon: <Users className="w-4 h-4" />, count: clients.length },
@@ -700,6 +840,430 @@ export function AdminDashboard({
             );
           })}
         </div>
+
+        {/* =========================================================
+            TAB 0: PROMO PRODUK TERBARU & UNGGULAN
+           ========================================================= */}
+        {activeTab === 'promos' && (
+          <div className="space-y-6">
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <h2 className="font-display text-xl font-bold text-[#061B31] dark:text-[#F0F7FF]">
+                  Kelola Promo Terbaru &amp; Produk Unggulan
+                </h2>
+                <p className="text-xs text-[#284B6E] dark:text-[#B4CEE8] mt-1">
+                  Tonjolkan produk terbaru atau penawaran spesial beserta gambar yang dapat Anda ganti kapan saja.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-3">
+                {storedPromoIds.size > 0 && hasMissingDefaultPromos && (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void handleRestoreDefaultPromos()}
+                    className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#0284C7] text-white text-xs font-semibold hover:bg-[#0369A1] disabled:opacity-60 transition-colors cursor-pointer"
+                  >
+                    <RotateCcw className="w-4 h-4" />
+                    <span>Pulihkan Promo Bawaan</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => openPromoEditor()}
+                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-rose-600 text-white text-xs font-semibold hover:bg-rose-700 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                >
+                  <Plus className="w-4 h-4" />
+                  <span>Tambah Promo / Produk</span>
+                </button>
+              </div>
+            </div>
+
+            {editingPromo && (
+              <form
+                onSubmit={handleSavePromo}
+                className="rounded-2xl border border-rose-400/50 dark:border-rose-500/50 bg-white dark:bg-[#0A2038] p-6 space-y-5"
+              >
+                <h3 className="font-display text-lg font-bold text-[#061B31] dark:text-[#F0F7FF]">
+                  {editingPromo.isNew
+                    ? 'Tambah Promo / Produk Unggulan Baru'
+                    : `Edit Promo: ${editingPromo.title}`}
+                </h3>
+
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                  {/* Left: Visual Image Preview + Editable URL + Studio Presets */}
+                  <div className="lg:col-span-5 space-y-3">
+                    <label className="block text-xs font-semibold text-[#061B31] dark:text-[#F0F7FF]">
+                      Pratinjau &amp; Pilihan Gambar Promo
+                    </label>
+                    <div className="relative aspect-[16/10] w-full rounded-xl overflow-hidden border border-[#C5DAF0] dark:border-[#1B426A] bg-[#F3F8FD] dark:bg-[#051324]">
+                      {editingPromo.imageUrl.trim() ? (
+                        <img
+                          src={editingPromo.imageUrl}
+                          alt="Pratinjau promo"
+                          referrerPolicy="no-referrer"
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        <div className="w-full h-full flex flex-col items-center justify-center text-xs text-[#4B6E91] dark:text-[#7DA4CB] gap-1.5">
+                          <ImageIcon className="w-6 h-6 opacity-60" />
+                          <span>Belum ada gambar</span>
+                        </div>
+                      )}
+                    </div>
+
+                    <div>
+                      <div className="flex items-center justify-between gap-2 mb-1">
+                        <label className="block text-xs font-medium">
+                          URL Gambar (https://... atau preset)
+                        </label>
+                        {editingPromo.imageUrl !== PRESET_PROMO_IMAGES[0].url && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setEditingPromo({
+                                ...editingPromo,
+                                imageUrl: PRESET_PROMO_IMAGES[0].url,
+                              })
+                            }
+                            className="text-[11px] font-medium text-rose-600 dark:text-rose-400 hover:underline cursor-pointer"
+                          >
+                            Pakai Gambar Default
+                          </button>
+                        )}
+                      </div>
+                      <input
+                        type="text"
+                        maxLength={LIMITS.promo.imageUrlMax}
+                        value={editingPromo.imageUrl}
+                        onChange={(e) =>
+                          setEditingPromo({ ...editingPromo, imageUrl: e.target.value })
+                        }
+                        placeholder="https://contoh.com/gambar-promo.jpg"
+                        className={inputClass}
+                      />
+                    </div>
+
+                    <div>
+                      <p className="text-[11px] font-medium text-[#4B6E91] dark:text-[#7DA4CB] mb-1.5">
+                        Atau pilih cepat gambar studio:
+                      </p>
+                      <div className="grid grid-cols-3 gap-2">
+                        {PRESET_PROMO_IMAGES.map((preset) => {
+                          const selected = editingPromo.imageUrl === preset.url;
+                          return (
+                            <button
+                              key={preset.url}
+                              type="button"
+                              onClick={() =>
+                                setEditingPromo({ ...editingPromo, imageUrl: preset.url })
+                              }
+                              className={`group relative rounded-lg overflow-hidden border text-left transition-all cursor-pointer ${
+                                selected
+                                  ? 'border-rose-500 ring-2 ring-rose-500/40'
+                                  : 'border-[#C5DAF0] dark:border-[#1B426A] hover:border-[#0284C7]'
+                              }`}
+                            >
+                              <img
+                                src={preset.url}
+                                alt={preset.label}
+                                className="w-full h-12 object-cover"
+                              />
+                              <span className="block px-1.5 py-1 text-[10px] font-medium truncate bg-white/95 dark:bg-[#051324]/95 text-[#061B31] dark:text-[#F0F7FF]">
+                                {preset.label}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Right: Promo Text & Pricing Fields */}
+                  <div className="lg:col-span-7 space-y-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <div className="sm:col-span-2">
+                        <label className="block text-xs font-medium mb-1">
+                          Judul Promo / Produk *
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          maxLength={LIMITS.promo.title.max}
+                          value={editingPromo.title}
+                          onChange={(e) =>
+                            setEditingPromo({ ...editingPromo, title: e.target.value })
+                          }
+                          placeholder="Paket Branding & Desain Promosi"
+                          className={inputClass}
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-medium mb-1">Label Badge *</label>
+                        <input
+                          type="text"
+                          required
+                          maxLength={LIMITS.promo.badgeText.max}
+                          value={editingPromo.badgeText}
+                          onChange={(e) =>
+                            setEditingPromo({ ...editingPromo, badgeText: e.target.value })
+                          }
+                          placeholder="Promo Terbaru"
+                          className={inputClass}
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-medium mb-1">Tagline Singkat *</label>
+                      <input
+                        type="text"
+                        required
+                        maxLength={LIMITS.promo.tagline.max}
+                        value={editingPromo.tagline}
+                        onChange={(e) =>
+                          setEditingPromo({ ...editingPromo, tagline: e.target.value })
+                        }
+                        placeholder="Solusi lengkap identitas visual & materi promosi siap cetak..."
+                        className={inputClass}
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-medium mb-1">
+                        Deskripsi Lengkap Penawaran *
+                      </label>
+                      <textarea
+                        rows={3}
+                        required
+                        maxLength={LIMITS.promo.description.max}
+                        value={editingPromo.description}
+                        onChange={(e) =>
+                          setEditingPromo({ ...editingPromo, description: e.target.value })
+                        }
+                        className={inputClass}
+                      />
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <div>
+                        <label className="block text-xs font-medium mb-1">Harga Promo *</label>
+                        <input
+                          type="text"
+                          required
+                          maxLength={LIMITS.promo.promoPrice.max}
+                          value={editingPromo.promoPrice}
+                          onChange={(e) =>
+                            setEditingPromo({ ...editingPromo, promoPrice: e.target.value })
+                          }
+                          placeholder="Rp 799.000"
+                          className={`${inputClass} font-mono-nums`}
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-medium mb-1">
+                          Harga Normal (Coret)
+                        </label>
+                        <input
+                          type="text"
+                          maxLength={LIMITS.promo.originalPriceMax}
+                          value={editingPromo.originalPrice}
+                          onChange={(e) =>
+                            setEditingPromo({ ...editingPromo, originalPrice: e.target.value })
+                          }
+                          placeholder="Rp 1.450.000"
+                          className={`${inputClass} font-mono-nums`}
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-medium mb-1">Masa Berlaku</label>
+                        <input
+                          type="text"
+                          maxLength={LIMITS.promo.validUntilMax}
+                          value={editingPromo.validUntil}
+                          onChange={(e) =>
+                            setEditingPromo({ ...editingPromo, validUntil: e.target.value })
+                          }
+                          placeholder="Berlaku hingga akhir bulan"
+                          className={inputClass}
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-center">
+                      <div>
+                        <label className="block text-xs font-medium mb-1">
+                          Teks Tombol WhatsApp *
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          maxLength={LIMITS.promo.ctaLabel.max}
+                          value={editingPromo.ctaLabel}
+                          onChange={(e) =>
+                            setEditingPromo({ ...editingPromo, ctaLabel: e.target.value })
+                          }
+                          placeholder="Ambil Promo via WhatsApp"
+                          className={inputClass}
+                        />
+                      </div>
+
+                      <div className="flex flex-wrap items-center justify-between gap-3 pt-4">
+                        <label className="inline-flex items-center gap-2 text-xs font-medium cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={editingPromo.isActive}
+                            onChange={(e) =>
+                              setEditingPromo({ ...editingPromo, isActive: e.target.checked })
+                            }
+                          />
+                          <span>Aktif</span>
+                        </label>
+
+                        <label className="inline-flex items-center gap-2 text-xs font-medium cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={editingPromo.isHighlighted}
+                            onChange={(e) =>
+                              setEditingPromo({
+                                ...editingPromo,
+                                isHighlighted: e.target.checked,
+                              })
+                            }
+                          />
+                          <span>Sorot Utama</span>
+                        </label>
+
+                        <div className="flex items-center gap-1.5">
+                          <label className="text-xs text-[#4B6E91] dark:text-[#7DA4CB]">
+                            Urutan:
+                          </label>
+                          <input
+                            type="number"
+                            min={1}
+                            max={99}
+                            value={editingPromo.orderIndex}
+                            onChange={(e) =>
+                              setEditingPromo({
+                                ...editingPromo,
+                                orderIndex: Number(e.target.value) || 1,
+                              })
+                            }
+                            className="w-16 px-2 py-1 rounded-lg border border-[#C5DAF0] dark:border-[#1B426A] bg-[#F3F8FD] dark:bg-[#051324] text-sm font-mono-nums"
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-end gap-3 pt-2 border-t border-[#E6F0FA] dark:border-[#163659]">
+                  <button
+                    type="button"
+                    onClick={() => setEditingPromo(null)}
+                    className="px-4 py-2 rounded-xl border border-[#C5DAF0] dark:border-[#1B426A] text-xs font-medium cursor-pointer"
+                  >
+                    Batal
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={busy}
+                    className="px-5 py-2 rounded-xl bg-rose-600 text-white text-xs font-semibold hover:bg-rose-700 disabled:opacity-60 cursor-pointer"
+                  >
+                    {busy ? 'Menyimpan...' : 'Simpan Promo & Gambar'}
+                  </button>
+                </div>
+              </form>
+            )}
+
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {promos.map((promo) => (
+                <div
+                  key={promo.id}
+                  className="rounded-2xl border border-[#D3E3F3] dark:border-[#183B5E] bg-white dark:bg-[#0A2038] overflow-hidden flex flex-col justify-between"
+                >
+                  <div>
+                    <div className="relative h-44 bg-[#E6F0FA] dark:bg-[#051324]">
+                      {promo.imageUrl ? (
+                        <img
+                          src={promo.imageUrl}
+                          alt={promo.title}
+                          referrerPolicy="no-referrer"
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        <div className="w-full h-full flex items-center justify-center text-xs text-[#4B6E91] dark:text-[#7DA4CB]">
+                          <ImageIcon className="w-6 h-6 opacity-50" />
+                        </div>
+                      )}
+                      <div className="absolute top-3 left-3 flex flex-wrap gap-1.5">
+                        <span className="px-2.5 py-1 rounded-md bg-rose-600 text-white text-[11px] font-semibold">
+                          {promo.badgeText}
+                        </span>
+                        <span
+                          className={`px-2 py-1 rounded-md text-[11px] font-semibold ${
+                            promo.isActive
+                              ? 'bg-[#0284C7] text-white'
+                              : 'bg-slate-700 text-slate-200'
+                          }`}
+                        >
+                          {promo.isActive ? 'Aktif' : 'Nonaktif'}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="p-5 space-y-2">
+                      <div className="flex items-center justify-between gap-2 text-xs text-[#4B6E91] dark:text-[#7DA4CB]">
+                        <span className="font-mono-nums">Urutan #{promo.orderIndex}</span>
+                        {promo.isHighlighted && (
+                          <span className="font-semibold text-rose-600 dark:text-rose-400">
+                            Sorotan Utama
+                          </span>
+                        )}
+                      </div>
+                      <h3 className="font-display text-lg font-bold text-[#061B31] dark:text-[#F0F7FF]">
+                        {promo.title}
+                      </h3>
+                      <div className="flex items-baseline gap-2">
+                        <span className="font-mono-nums text-lg font-bold text-rose-600 dark:text-rose-400">
+                          {promo.promoPrice}
+                        </span>
+                        {promo.originalPrice && (
+                          <span className="font-mono-nums text-xs text-[#4B6E91] dark:text-[#7DA4CB] line-through">
+                            {promo.originalPrice}
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-xs text-[#284B6E] dark:text-[#B4CEE8] line-clamp-2">
+                        {promo.description}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="px-5 py-3.5 border-t border-[#E6F0FA] dark:border-[#163659] flex items-center justify-between gap-2">
+                    <button
+                      type="button"
+                      onClick={() => openPromoEditor(promo)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#C5DAF0] dark:border-[#1B426A] text-xs font-medium hover:border-[#0284C7] cursor-pointer"
+                    >
+                      <Edit3 className="w-3.5 h-3.5" />
+                      <span>Ubah &amp; Ganti Gambar</span>
+                    </button>
+                    {storedPromoIds.has(promo.id) && (
+                      <button
+                        type="button"
+                        onClick={() => void deletePromo(promo.id)}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>Hapus</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
 
         {/* =========================================================
             TAB 1: DAFTAR HARGA (FULLY EDITABLE)

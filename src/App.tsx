@@ -5,6 +5,7 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { AgencyDataProvider, useAgencyData } from './context/AgencyDataContext';
 import { Navbar } from './components/Navbar';
 import { HeroSection } from './components/HeroSection';
+import { PromoSection } from './components/PromoSection';
 import { ServicesMenuSection } from './components/ServicesMenuSection';
 import { ClientPortfolioSection } from './components/ClientPortfolioSection';
 import { TestimonialSliderSection } from './components/TestimonialSliderSection';
@@ -29,6 +30,7 @@ function hasOwnerAdminTrigger(): boolean {
 function AgencyShell() {
   const {
     settings,
+    promos,
     services,
     clients,
     testimonials,
@@ -50,7 +52,7 @@ function AgencyShell() {
     hasOwnerAdminTrigger() ? 'admin' : 'portfolio',
   );
   const [adminInitialTab, setAdminInitialTab] = useState<
-    'pricing' | 'projects' | 'clients' | 'testimonials' | 'settings'
+    'promos' | 'pricing' | 'projects' | 'clients' | 'testimonials' | 'settings'
   >('pricing');
 
   const showAdminControls = isAdmin || ownerUrlActive;
@@ -96,7 +98,7 @@ function AgencyShell() {
   };
 
   const openAdmin = (
-    tab: 'pricing' | 'projects' | 'clients' | 'testimonials' | 'settings' = 'pricing',
+    tab: 'promos' | 'pricing' | 'projects' | 'clients' | 'testimonials' | 'settings' = 'pricing',
   ) => {
     setAdminInitialTab(tab);
     setActiveView('admin');
@@ -141,6 +143,14 @@ function AgencyShell() {
             onExploreProjects={() => handleNavigateSection('layanan')}
             onOpenPricing={() => handleNavigateSection('harga')}
             onOpenAdmin={() => openAdmin('pricing')}
+          />
+
+          <PromoSection
+            promos={promos}
+            agencyName={settings.agencyName}
+            whatsappNumber={settings.whatsappNumber}
+            isAdmin={isAdmin}
+            onOpenAdminPromos={() => openAdmin('promos')}
           />
 
           <ServicesMenuSection

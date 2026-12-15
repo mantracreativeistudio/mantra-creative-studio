@@ -112,3 +112,21 @@ export interface ServiceItem {
   createdAt?: unknown;
   updatedAt?: unknown;
 }
+
+export interface PromoItem {
+  id: string;
+  title: string;
+  badgeText: string;
+  tagline: string;
+  description: string;
+  promoPrice: string;
+  originalPrice: string;
+  validUntil: string;
+  imageUrl: string;
+  ctaLabel: string;
+  isActive: boolean;
+  isHighlighted: boolean;
+  orderIndex: number;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}

@@ -81,6 +81,7 @@ export function Navbar({
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const navLinks = [
+    { label: 'Promo', id: 'promo' },
     { label: 'Layanan', id: 'layanan' },
     { label: 'Harga', id: 'harga' },
     { label: 'Klien', id: 'klien' },

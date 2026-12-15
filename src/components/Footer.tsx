@@ -36,6 +36,13 @@ export function Footer({
           <div className="flex flex-wrap items-center gap-6 text-xs font-medium">
             <button
               type="button"
+              onClick={() => onNavigateSection('promo')}
+              className="hover:text-[#0284C7] dark:hover:text-[#38BDF8] transition-colors cursor-pointer"
+            >
+              Promo
+            </button>
+            <button
+              type="button"
               onClick={() => onNavigateSection('layanan')}
               className="hover:text-[#0284C7] dark:hover:text-[#38BDF8] transition-colors cursor-pointer"
             >

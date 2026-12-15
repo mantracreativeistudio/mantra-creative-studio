@@ -26,6 +26,7 @@ import {
   DEFAULT_CLIENTS,
   DEFAULT_PRICING_PLANS,
   DEFAULT_PROJECTS,
+  DEFAULT_PROMOS,
   DEFAULT_SERVICES,
   DEFAULT_SITE_SETTINGS,
   DEFAULT_TESTIMONIALS,
@@ -36,6 +37,7 @@ import {
   ContactStatus,
   PricingPlan,
   ProjectItem,
+  PromoItem,
   ServiceItem,
   SiteSettings,
   TestimonialItem,
@@ -46,12 +48,14 @@ interface AgencyDataContextValue {
   settings: SiteSettings;
   projects: ProjectItem[];
   services: ServiceItem[];
+  promos: PromoItem[];
   clients: ClientItem[];
   testimonials: TestimonialItem[];
   pricingPlans: PricingPlan[];
   contactMessages: ContactMessage[];
   storedProjectIds: Set<string>;
   storedServiceIds: Set<string>;
+  storedPromoIds: Set<string>;
   storedClientIds: Set<string>;
   storedTestimonialIds: Set<string>;
   storedPlanIds: Set<string>;
@@ -68,6 +72,8 @@ interface AgencyDataContextValue {
   deleteProject: (id: string) => Promise<void>;
   saveService: (data: Omit<ServiceItem, 'createdAt' | 'updatedAt'>, isNew: boolean) => Promise<void>;
   deleteService: (id: string) => Promise<void>;
+  savePromo: (data: Omit<PromoItem, 'createdAt' | 'updatedAt'>, isNew: boolean) => Promise<void>;
+  deletePromo: (id: string) => Promise<void>;
   saveClient: (data: Omit<ClientItem, 'createdAt' | 'updatedAt'>, isNew: boolean) => Promise<void>;
   deleteClient: (id: string) => Promise<void>;
   saveTestimonial: (
@@ -87,6 +93,7 @@ interface AgencyDataContextValue {
   deleteContactMessage: (id: string) => Promise<void>;
   seedAllDefaults: () => Promise<void>;
   restoreDefaultServices: () => Promise<void>;
+  restoreDefaultPromos: () => Promise<void>;
 }
 
 const AgencyDataContext = createContext<AgencyDataContextValue | null>(null);
@@ -107,6 +114,9 @@ export function AgencyDataProvider({ children }: { children: React.ReactNode }) 
 
   const [services, setServices] = useState<ServiceItem[]>(DEFAULT_SERVICES);
   const [storedServiceIds, setStoredServiceIds] = useState<Set<string>>(new Set());
+
+  const [promos, setPromos] = useState<PromoItem[]>(DEFAULT_PROMOS);
+  const [storedPromoIds, setStoredPromoIds] = useState<Set<string>>(new Set());
 
   const [clients, setClients] = useState<ClientItem[]>(DEFAULT_CLIENTS);
   const [storedClientIds, setStoredClientIds] = useState<Set<string>>(new Set());
@@ -366,6 +376,42 @@ export function AgencyDataProvider({ children }: { children: React.ReactNode }) 
       (err) => captureError(err, OperationType.LIST, 'services'),
     );
 
+    const unsubPromos = onSnapshot(
+      query(collection(db, 'promos'), orderBy('orderIndex', 'asc'), limit(20)),
+      (snap) => {
+        if (!snap.empty) {
+          const ids = new Set<string>();
+          const items: PromoItem[] = snap.docs.map((docSnap) => {
+            ids.add(docSnap.id);
+            const d = docSnap.data();
+            return {
+              id: docSnap.id,
+              title: String(d.title || ''),
+              badgeText: String(d.badgeText || 'Promo Terbaru'),
+              tagline: String(d.tagline || ''),
+              description: String(d.description || ''),
+              promoPrice: String(d.promoPrice || ''),
+              originalPrice: String(d.originalPrice || ''),
+              validUntil: String(d.validUntil || ''),
+              imageUrl: String(d.imageUrl || ''),
+              ctaLabel: String(d.ctaLabel || 'Ambil Promo via WhatsApp'),
+              isActive: d.isActive !== false,
+              isHighlighted: Boolean(d.isHighlighted),
+              orderIndex: Number(d.orderIndex ?? 1),
+              createdAt: d.createdAt,
+              updatedAt: d.updatedAt,
+            };
+          });
+          setPromos(items);
+          setStoredPromoIds(ids);
+        } else {
+          setPromos(DEFAULT_PROMOS);
+          setStoredPromoIds(new Set());
+        }
+      },
+      (err) => captureError(err, OperationType.LIST, 'promos'),
+    );
+
     return () => {
       unsubSettings();
       unsubProjects();
@@ -373,6 +419,7 @@ export function AgencyDataProvider({ children }: { children: React.ReactNode }) 
       unsubTestimonials();
       unsubPricing();
       unsubServices();
+      unsubPromos();
     };
   }, []);
 
@@ -603,6 +650,79 @@ export function AgencyDataProvider({ children }: { children: React.ReactNode }) 
       await deleteDoc(doc(db, 'services', id));
     } catch (error) {
       handleFirestoreError(error, OperationType.DELETE, `services/${id}`);
+    }
+  };
+
+  const savePromo = async (
+    data: Omit<PromoItem, 'createdAt' | 'updatedAt'>,
+    isNew: boolean,
+  ) => {
+    const basePayload = {
+      title: clampString(data.title, LIMITS.promo.title.max),
+      badgeText: clampString(data.badgeText || 'Promo Terbaru', LIMITS.promo.badgeText.max),
+      tagline: clampString(data.tagline, LIMITS.promo.tagline.max),
+      description: clampString(data.description, LIMITS.promo.description.max),
+      promoPrice: clampString(data.promoPrice, LIMITS.promo.promoPrice.max),
+      originalPrice: clampString(data.originalPrice, LIMITS.promo.originalPriceMax),
+      validUntil: clampString(data.validUntil, LIMITS.promo.validUntilMax),
+      imageUrl: clampString(data.imageUrl, LIMITS.promo.imageUrlMax),
+      ctaLabel: clampString(data.ctaLabel || 'Ambil Promo via WhatsApp', LIMITS.promo.ctaLabel.max),
+      isActive: Boolean(data.isActive),
+      isHighlighted: Boolean(data.isHighlighted),
+      orderIndex: Number(data.orderIndex) || 1,
+      updatedAt: serverTimestamp(),
+    };
+
+    try {
+      if (storedPromoIds.size === 0) {
+        const batch = writeBatch(db);
+        const targetRef =
+          isNew || !data.id.trim()
+            ? doc(collection(db, 'promos'))
+            : doc(db, 'promos', data.id);
+        batch.set(targetRef, {
+          ...basePayload,
+          createdAt: serverTimestamp(),
+        });
+        for (const item of DEFAULT_PROMOS) {
+          if (isNew || item.id !== data.id) {
+            const { id, ...rest } = item;
+            batch.set(doc(db, 'promos', id), {
+              ...rest,
+              createdAt: serverTimestamp(),
+              updatedAt: serverTimestamp(),
+            });
+          }
+        }
+        await batch.commit();
+      } else if (isNew) {
+        await addDoc(collection(db, 'promos'), {
+          ...basePayload,
+          createdAt: serverTimestamp(),
+        });
+      } else if (storedPromoIds.has(data.id)) {
+        await updateDoc(doc(db, 'promos', data.id), basePayload);
+      } else {
+        await setDoc(doc(db, 'promos', data.id), {
+          ...basePayload,
+          createdAt: serverTimestamp(),
+        });
+      }
+    } catch (error) {
+      handleFirestoreError(
+        error,
+        isNew ? OperationType.CREATE : OperationType.UPDATE,
+        `promos/${data.id || 'new'}`,
+      );
+    }
+  };
+
+  const deletePromo = async (id: string) => {
+    if (!storedPromoIds.has(id)) return;
+    try {
+      await deleteDoc(doc(db, 'promos', id));
+    } catch (error) {
+      handleFirestoreError(error, OperationType.DELETE, `promos/${id}`);
     }
   };
 
@@ -937,6 +1057,16 @@ export function AgencyDataProvider({ children }: { children: React.ReactNode }) 
           });
         }
       }
+      if (storedPromoIds.size === 0) {
+        for (const promo of DEFAULT_PROMOS) {
+          const { id, ...rest } = promo;
+          batch2.set(doc(db, 'promos', id), {
+            ...rest,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        }
+      }
       await batch2.commit();
     } catch (error) {
       handleFirestoreError(error, OperationType.WRITE, 'seedDefaults');
@@ -963,18 +1093,40 @@ export function AgencyDataProvider({ children }: { children: React.ReactNode }) 
     }
   };
 
+  const restoreDefaultPromos = async () => {
+    const missingPromos = DEFAULT_PROMOS.filter((item) => !storedPromoIds.has(item.id));
+    if (missingPromos.length === 0) return;
+
+    try {
+      const batch = writeBatch(db);
+      for (const p of missingPromos) {
+        const { id, ...rest } = p;
+        batch.set(doc(db, 'promos', id), {
+          ...rest,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      }
+      await batch.commit();
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, 'promos/restoreDefaults');
+    }
+  };
+
   return (
     <AgencyDataContext.Provider
       value={{
         settings,
         projects,
         services,
+        promos,
         clients,
         testimonials,
         pricingPlans,
         contactMessages,
         storedProjectIds,
         storedServiceIds,
+        storedPromoIds,
         storedClientIds,
         storedTestimonialIds,
         storedPlanIds,
@@ -991,6 +1143,8 @@ export function AgencyDataProvider({ children }: { children: React.ReactNode }) 
         deleteProject,
         saveService,
         deleteService,
+        savePromo,
+        deletePromo,
         saveClient,
         deleteClient,
         saveTestimonial,
@@ -1002,6 +1156,7 @@ export function AgencyDataProvider({ children }: { children: React.ReactNode }) 
         deleteContactMessage,
         seedAllDefaults,
         restoreDefaultServices,
+        restoreDefaultPromos,
       }}
     >
       {children}

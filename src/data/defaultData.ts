@@ -2,6 +2,7 @@ import {
   ClientItem,
   PricingPlan,
   ProjectItem,
+  PromoItem,
   ServiceItem,
   SiteSettings,
   TestimonialItem,
@@ -29,6 +30,33 @@ export const PRESET_PROJECT_IMAGES = [
   {
     label: 'Electric Mobility Web',
     url: '/src/assets/images/project_mobility_platform_1797050959738.jpg',
+  },
+];
+
+export const PRESET_PROMO_IMAGES = [
+  {
+    label: 'Branding & Kemasan',
+    url: '/src/assets/images/project_brand_identity_1797050960690.jpg',
+  },
+  {
+    label: 'Produk & Toko Online',
+    url: '/src/assets/images/project_luxury_commerce_1797050958735.jpg',
+  },
+  {
+    label: 'Dashboard & Web App',
+    url: '/src/assets/images/project_saas_analytics_1797050959272.jpg',
+  },
+  {
+    label: 'Aplikasi & Ads Digital',
+    url: '/src/assets/images/project_fintech_app_1797050958043.jpg',
+  },
+  {
+    label: 'Platform Web Modern',
+    url: '/src/assets/images/project_mobility_platform_1797050959738.jpg',
+  },
+  {
+    label: 'Studio Kreatif',
+    url: '/src/assets/images/hero_agency_studio_1797050959345.jpg',
   },
 ];
 
@@ -400,5 +428,56 @@ export const DEFAULT_SERVICES: ServiceItem[] = [
     imageUrl: '/src/assets/images/project_fintech_app_1797050958043.jpg',
     featured: false,
     orderIndex: 4,
+  },
+];
+
+export const DEFAULT_PROMOS: PromoItem[] = [
+  {
+    id: 'promo_branding_cetak',
+    title: 'Paket Branding & Desain Promosi Bisnis',
+    badgeText: 'Promo Terbaru',
+    tagline: 'Solusi lengkap identitas visual & materi promosi siap cetak untuk UMKM hingga perusahaan berkembang.',
+    description:
+      'Dapatkan desain logo profesional, banner promosi, stiker kemasan, dan template feed siap pakai dalam satu paket hemat dengan revisi fleksibel dan file master siap cetak.',
+    promoPrice: 'Rp 799.000',
+    originalPrice: 'Rp 1.450.000',
+    validUntil: 'Berlaku hingga akhir bulan ini',
+    imageUrl: '/src/assets/images/project_brand_identity_1797050960690.jpg',
+    ctaLabel: 'Ambil Promo via WhatsApp',
+    isActive: true,
+    isHighlighted: true,
+    orderIndex: 1,
+  },
+  {
+    id: 'promo_website_kilat',
+    title: 'Website Profil Bisnis & Katalog Order WA',
+    badgeText: 'Produk Unggulan',
+    tagline: 'Tampil kredibel di Google dan terima pesanan langsung ke WhatsApp resmi bisnis Anda.',
+    description:
+      'Website cepat, responsif di HP dan desktop, lengkap dengan domain, desain modern sesuai karakter brand, serta tombol pemesanan WhatsApp otomatis.',
+    promoPrice: 'Rp 2.250.000',
+    originalPrice: 'Rp 3.500.000',
+    validUntil: 'Kuota terbatas untuk 10 klien pertama',
+    imageUrl: '/src/assets/images/project_luxury_commerce_1797050958735.jpg',
+    ctaLabel: 'Pesan Paket Ini',
+    isActive: true,
+    isHighlighted: false,
+    orderIndex: 2,
+  },
+  {
+    id: 'promo_sosmed_ads',
+    title: 'Bundling Konten Sosmed + Setup Meta Ads',
+    badgeText: 'Paling Dicari',
+    tagline: 'Tingkatkan jangkauan akun Instagram & datangkan calon pembeli tertarget setiap hari.',
+    description:
+      'Paket kolaborasi desain konten rutin dan pengaturan kampanye iklan Meta Ads yang terukur untuk mendorong trafik chat WhatsApp serta penjualan produk Anda.',
+    promoPrice: 'Rp 1.650.000',
+    originalPrice: 'Rp 2.400.000',
+    validUntil: 'Bonus riset target audiens gratis',
+    imageUrl: '/src/assets/images/project_saas_analytics_1797050959272.jpg',
+    ctaLabel: 'Konsultasi Promo Ads',
+    isActive: true,
+    isHighlighted: false,
+    orderIndex: 3,
   },
 ];
